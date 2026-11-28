@@ -57,9 +57,3 @@ export const frequenciasAlerta: { id: FrequenciaAlerta; label: string }[] = [
 export function nomeCategoria(categoria: string) {
   return categoriasAlerta.find((item) => item.id === categoria)?.label ?? categoria
 }
-
-export function nomeFonte(fonte: string) {
-  if (fonte === 'INMET') return 'INMET'
-  if (fonte === 'OPEN_METEO') return 'Open-Meteo'
-  return fonte
-}

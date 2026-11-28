@@ -2,9 +2,22 @@ import type { AlertasClimaticos, PreferenciaAlerta } from '@/features/weather/ty
 import { api } from '@/shared/lib/api.ts'
 
 export const alertasClimaticosKey = ['alertas-climaticos'] as const
+export const LEITURA_ALERTAS_MS = 60_000
 
 export function listarAlertasClimaticos() {
   return api<AlertasClimaticos>('/api/alertas-climaticos')
+}
+
+export function comLeitura(atual: AlertasClimaticos | undefined, id: string) {
+  if (!atual) return atual
+  let mudou = false
+  const eventos = atual.eventos.map((evento) => {
+    if (evento.id !== id || evento.lido) return evento
+    mudou = true
+    return { ...evento, lido: true }
+  })
+  if (!mudou) return atual
+  return { ...atual, eventos, naoLidos: eventos.filter((evento) => !evento.lido).length }
 }
 
 export function marcarAlertaLido(id: string) {
