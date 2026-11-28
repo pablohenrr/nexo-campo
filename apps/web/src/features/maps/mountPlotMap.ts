@@ -1,4 +1,4 @@
-import type { Feature, FeatureCollection, MultiLineString, Polygon, Position } from 'geojson';
+import type { Feature, FeatureCollection, Polygon, Position } from 'geojson';
 import type {
   ExpressionSpecification,
   FitBoundsOptions,
@@ -94,7 +94,7 @@ function setRasterOverlay(
   }
 
   if (enabled && source && !map.getLayer(id)) {
-    // Imagem sempre por baixo: dos cantos da fazenda, se existirem, e dos talhões.
+    // Imagem sempre por baixo do contorno da fazenda e dos talhões.
     const before = [farmFill, fillLayerId, 'nexo-field-fill'].find((layer) => map.getLayer(layer));
     map.addLayer({ id, type: 'raster', source: id }, before);
   }
@@ -234,69 +234,82 @@ const fieldLine = 'nexo-field-line';
 const fieldCasing = 'nexo-field-casing';
 const farmSource = 'nexo-farm';
 const farmFill = 'nexo-farm-fill';
-const farmCornersSource = 'nexo-farm-corners';
-const farmCornersCasing = 'nexo-farm-corners-casing';
-const farmCorners = 'nexo-farm-corners-line';
+const farmCasing = 'nexo-farm-casing';
+const farmLine = 'nexo-farm-line';
 
-/** Fração de cada lado desenhada a partir do canto (cantoneiras da fazenda). */
-const cornerFraction = 0.18;
+export type ContornoDeFazenda = {
+  id: string;
+  cor: string;
+  selecionada: boolean;
+  contorno: Array<{ latitude: number; longitude: number }>;
+};
 
 function addFarmLayers(map: MapLibreMap): void {
   map.addSource(farmSource, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-  map.addSource(farmCornersSource, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-  // Área da fazenda bem suave; os talhões vêm por cima, mais fortes.
+  // Contorno tracejado na cor da fazenda. O talhão continua com linha branca contínua, por cima.
   map.addLayer({
     id: farmFill,
     type: 'fill',
     source: farmSource,
-    paint: { 'fill-color': '#FFFFFF', 'fill-opacity': 0.07 },
+    paint: {
+      'fill-color': ['get', 'cor'],
+      'fill-opacity': 0.1,
+    },
   });
   map.addLayer({
-    id: farmCornersCasing,
+    id: farmCasing,
     type: 'line',
-    source: farmCornersSource,
-    layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: { 'line-color': '#0F291E', 'line-width': 6, 'line-opacity': 0.55 },
+    source: farmSource,
+    layout: { 'line-cap': 'butt', 'line-join': 'round' },
+    paint: {
+      'line-color': '#0F291E',
+      'line-width': 5,
+      'line-opacity': 0.55,
+      'line-dasharray': [2, 1.4],
+    },
   });
   map.addLayer({
-    id: farmCorners,
+    id: farmLine,
     type: 'line',
-    source: farmCornersSource,
-    layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: { 'line-color': '#F6F8F3', 'line-width': 3 },
+    source: farmSource,
+    layout: { 'line-cap': 'butt', 'line-join': 'round' },
+    paint: {
+      'line-color': ['get', 'cor'],
+      'line-width': 2.5,
+      'line-dasharray': [2, 1.4],
+    },
   });
 }
 
-/**
- * Marca a fazenda só pelos cantos: em cada vértice, um trecho curto de cada lado.
- * Fica legível no satélite sem competir com os talhões.
- */
-export function setFarmOutline(map: MapLibreMap, outline: Array<{ latitude: number; longitude: number }> | null): void {
+/** Desenha o contorno de cada fazenda. Fazendas sem polígono ficam só com o pino. */
+export function setFarmOutlines(map: MapLibreMap, fazendas: ContornoDeFazenda[]): void {
   const area = map.getSource(farmSource) as GeoJSONSource | undefined;
-  const corners = map.getSource(farmCornersSource) as GeoJSONSource | undefined;
-  if (!area || !corners) return;
-  const ring: Position[] = (outline ?? []).map((point) => [point.longitude, point.latitude]);
-  if (ring.length < 3) {
-    area.setData({ type: 'FeatureCollection', features: [] });
-    corners.setData({ type: 'FeatureCollection', features: [] });
-    return;
-  }
-  area.setData({
-    type: 'Feature',
-    properties: {},
-    geometry: { type: 'Polygon', coordinates: [[...ring, ring[0]!]] },
+  if (!area) return;
+  const features = fazendas.flatMap((fazenda) => {
+    const anel = anelFechado(fazenda.contorno);
+    if (!anel) return [];
+    return [{
+      type: 'Feature' as const,
+      id: fazenda.id,
+      properties: {
+        fazendaId: fazenda.id,
+        cor: fazenda.cor,
+        selecionada: fazenda.selecionada ? 'sim' : 'nao',
+      },
+      geometry: { type: 'Polygon' as const, coordinates: [anel] },
+    }];
   });
-  const lines: Position[][] = ring.map((vertex, index) => {
-    const previous = ring[(index - 1 + ring.length) % ring.length]!;
-    const next = ring[(index + 1) % ring.length]!;
-    return [toward(vertex, previous), vertex, toward(vertex, next)];
-  });
-  const geometry: MultiLineString = { type: 'MultiLineString', coordinates: lines };
-  corners.setData({ type: 'Feature', properties: {}, geometry });
+  area.setData({ type: 'FeatureCollection', features });
 }
 
-function toward(from: Position, to: Position): Position {
-  return [from[0]! + (to[0]! - from[0]!) * cornerFraction, from[1]! + (to[1]! - from[1]!) * cornerFraction];
+function anelFechado(contorno: Array<{ latitude: number; longitude: number }>): Position[] | null {
+  if (contorno.length < 3) return null;
+  const anel: Position[] = contorno.map((ponto) => [ponto.longitude, ponto.latitude]);
+  const primeiro = anel[0];
+  const ultimo = anel[anel.length - 1];
+  if (!primeiro || !ultimo) return null;
+  if (primeiro[0] !== ultimo[0] || primeiro[1] !== ultimo[1]) anel.push(primeiro);
+  return anel;
 }
 const fillColor: ExpressionSpecification = [
   'match',
@@ -368,6 +381,9 @@ export function mountFieldMap(
     style,
     center: [-51.5, -24.6],
     zoom: 6,
+    pitch: 60,
+    bearing: 0,
+    maxPitch: 75,
     locale: mapLocale,
     attributionControl: { compact: true },
   });

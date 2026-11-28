@@ -18,7 +18,7 @@ export type Destino = { longitude: number; latitude: number; limites: [number, n
 
 /**
  * Mapa do cadastro da fazenda. Cada clique marca um canto; os pinos podem ser arrastados para corrigir.
- * O contorno só existe aqui (cadastro e edição): o mapa principal continua mostrando apenas os talhões.
+ * O desenho fica visto de cima para o canto cair no clique. No mapa da fazenda o contorno abre inclinado.
  */
 export function FarmOutlineMap({
   pinos,

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import type { SituacaoTalhao, TalhaoRequest } from '@/features/farms/types/index.ts'
-import { FieldMap, type ModoMapa } from '@/features/maps/components/field-map.tsx'
+import { FieldMap, type FazendaNoMapa, type ModoMapa } from '@/features/maps/components/field-map.tsx'
 import type { PlotFeature } from '@/features/maps/mountPlotMap.ts'
 import { Button } from '@/shared/components/ui/button.tsx'
 import { Field, TextInput } from '@/shared/components/ui/field.tsx'
@@ -24,7 +24,11 @@ export function MapPane({
   center,
   fitKey,
   visivel,
-  farmOutline,
+  fazendas,
+  fazendaId,
+  talhoesVisiveis,
+  onFazenda,
+  onVoltar,
 }: {
   features: PlotFeature[]
   selectedId: string | null
@@ -44,7 +48,11 @@ export function MapPane({
   center: { latitude: number; longitude: number } | null
   fitKey: string
   visivel: boolean
-  farmOutline?: Array<{ latitude: number; longitude: number }> | null
+  fazendas: FazendaNoMapa[]
+  fazendaId: string
+  talhoesVisiveis: boolean
+  onFazenda: (id: string) => void
+  onVoltar: () => void
 }) {
   return (
     <div className="relative h-full min-h-80">
@@ -60,7 +68,11 @@ export function MapPane({
         center={center}
         fitKey={fitKey}
         visivel={visivel}
-        farmOutline={farmOutline}
+        fazendas={fazendas}
+        fazendaId={fazendaId}
+        talhoesVisiveis={talhoesVisiveis}
+        onFazenda={onFazenda}
+        onVoltar={onVoltar}
       />
       {drawing && (
         <div className="absolute inset-x-3 bottom-3 z-10 rounded-controle border border-linha bg-cerca p-4">

@@ -1,9 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { balancarCopas, montarMaqueteDaFazenda, type Copa } from '@/features/maps/fazenda-maquete.ts'
 import { carregarMaquete, type ModeloMaquete } from '@/features/maps/maquette.ts'
 import type { PlotFeature } from '@/features/maps/mountPlotMap.ts'
+import { avancarPlantio, semearTalhao, type PlantioAnimado } from '@/features/maps/plantio.ts'
 import { corEstado, type EstadoTalhao } from '@/features/plots/status.ts'
+
+export type FazendaNaMaquete = {
+  id: string
+  nome: string
+  cor: string
+  latitude: number | null
+  longitude: number | null
+  contorno: Array<{ latitude: number; longitude: number }> | null
+}
 
 export function FieldMaquette({
   features,
@@ -11,36 +22,57 @@ export function FieldMaquette({
   onSelect,
   center,
   visivel,
+  fazendas = [],
+  onFazenda,
 }: {
   features: PlotFeature[]
   selectedId: string | null
   onSelect: (id: string) => void
   center: { latitude: number; longitude: number } | null
   visivel: boolean
+  /** Na visão expandida, os volumes são as fazendas. Vazio quando o usuário já entrou numa. */
+  fazendas?: FazendaNaMaquete[]
+  onFazenda?: (id: string) => void
 }) {
   const host = useRef<HTMLDivElement>(null)
   const cache = useRef<{ chave: string; modelo: ModeloMaquete | null } | null>(null)
   const featuresRef = useRef(features)
+  const fazendasRef = useRef(fazendas)
   const centerRef = useRef(center)
   const onSelectRef = useRef(onSelect)
-  const [aviso, setAviso] = useState('Montando a maquete…')
+  const onFazendaRef = useRef(onFazenda)
+  const [aviso, setAviso] = useState('Montando o terreno em 3D…')
   const [pronto, setPronto] = useState(false)
   const [credito, setCredito] = useState(false)
+  const visaoFazendas = fazendas.length > 0
 
-  const chave = [
-    center?.latitude ?? '',
-    center?.longitude ?? '',
-    features.map((feature) => {
-      const anel = feature.geometry.coordinates[0]?.length ?? 0
-      return `${feature.properties.talhaoId ?? ''}:${anel}:${feature.properties.estado ?? ''}`
-    }).join('|'),
-  ].join(';')
+  const chaveTerreno = visaoFazendas
+    ? [
+        'fazendas',
+        fazendas.map((fazenda) => {
+          const anel = fazenda.contorno?.length ?? 0
+          return `${fazenda.id}:${anel}:${fazenda.latitude ?? ''}:${fazenda.longitude ?? ''}`
+        }).join('|'),
+      ].join(';')
+    : [
+        center?.latitude ?? '',
+        center?.longitude ?? '',
+        features.map((feature) => {
+          const anel = feature.geometry.coordinates[0]?.length ?? 0
+          return `${feature.properties.talhaoId ?? ''}:${anel}:${feature.properties.estado ?? ''}`
+        }).join('|'),
+      ].join(';')
+  const chaveCena = visaoFazendas
+    ? `${chaveTerreno};${fazendas.map((fazenda) => `${fazenda.nome}:${fazenda.cor}`).join('|')}`
+    : `${chaveTerreno};${features.map((feature) => feature.properties.tipoCultura).join('|')}`
 
   useEffect(() => {
     featuresRef.current = features
+    fazendasRef.current = fazendas
     centerRef.current = center
     onSelectRef.current = onSelect
-  }, [center, features, onSelect])
+    onFazendaRef.current = onFazenda
+  }, [center, fazendas, features, onFazenda, onSelect])
 
   useEffect(() => {
     const elemento = host.current
@@ -60,24 +92,29 @@ export function FieldMaquette({
     async function montar() {
       setPronto(false)
       setCredito(false)
-      setAviso('Montando a maquete…')
+      setAviso('Montando o terreno em 3D…')
 
-      let modelo = cache.current?.chave === chave ? cache.current.modelo : undefined
+      const fazendasAtuais = fazendasRef.current
+      const mostrandoFazendas = fazendasAtuais.length > 0
+      let modelo = cache.current?.chave === chaveTerreno ? cache.current.modelo : undefined
       if (modelo === undefined) {
-        modelo = await carregarMaquete(featuresRef.current, centerRef.current, abortar.signal)
+        const terreno = mostrandoFazendas ? featuresDasFazendas(fazendasAtuais) : featuresRef.current
+        modelo = await carregarMaquete(terreno, centerRef.current, abortar.signal)
         if (cancelado) return
-        cache.current = { chave, modelo }
+        cache.current = { chave: chaveTerreno, modelo }
       }
       if (cancelado) return
       if (!modelo) {
-        setAviso('Cadastre a localização da fazenda para montar a maquete.')
+        setAviso(mostrandoFazendas
+          ? 'Cadastre o contorno das fazendas para ver o terreno em 3D.'
+          : 'Cadastre a localização da fazenda para ver o terreno em 3D.')
         return
       }
 
       try {
         renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true })
       } catch {
-        if (!cancelado) setAviso('Este navegador não abriu a maquete 3D.')
+        if (!cancelado) setAviso('Este navegador não abriu o terreno em 3D.')
         return
       }
       if (cancelado) {
@@ -89,32 +126,43 @@ export function FieldMaquette({
       const tela = renderer
       tela.setPixelRatio(Math.min(window.devicePixelRatio, 2))
       tela.outputColorSpace = THREE.SRGBColorSpace
-      tela.setClearColor(0xf8fafc, 1)
+      tela.toneMapping = THREE.ACESFilmicToneMapping
+      tela.toneMappingExposure = 1.05
+      tela.setClearColor(0xd5e4f2, 1)
       tela.domElement.className = 'h-full w-full touch-none'
       palco.append(tela.domElement)
 
       cena = new THREE.Scene()
       const camera = new THREE.PerspectiveCamera(38, 1, 0.5, 100_000)
       const alcance = Math.max(modelo.largura, modelo.profundidade, 80)
-      camera.position.set(alcance * 0.15, alcance * 0.7, alcance * 0.95)
-      camera.far = alcance * 20
-      camera.updateProjectionMatrix()
+      camera.far = alcance * 24
+      cena.fog = new THREE.Fog(0xd5e4f2, alcance * 4.5, alcance * 9)
 
-      cena.add(new THREE.HemisphereLight(0xf8fafc, 0x1a3a2a, 1.1))
-      const sol = new THREE.DirectionalLight(0xfff7ea, 1.6)
-      sol.position.set(alcance * 0.4, alcance, alcance * 0.2)
+      cena.add(new THREE.HemisphereLight(0xd7e7f6, 0x6a5338, 1.15))
+      const sol = new THREE.DirectionalLight(0xfff4e0, 1.85)
+      sol.position.set(alcance * 0.55, alcance * 1.1, alcance * 0.25)
       cena.add(sol)
+      if (mostrandoFazendas) {
+        const cheio = new THREE.DirectionalLight(0xfff8ee, 0.45)
+        cheio.position.set(-alcance * 0.35, alcance * 0.6, -alcance * 0.2)
+        cena.add(cheio)
+      }
       cena.add(base(modelo))
       cena.add(terreno(modelo, tela))
-      const volumes = adicionarTalhoes(cena, modelo, featuresRef.current, selectedId)
+      const copas: Copa[] = []
+      const { volumes, plantios } = mostrandoFazendas
+        ? adicionarFazendas(cena, modelo, fazendasAtuais, copas)
+        : adicionarTalhoes(cena, modelo, featuresRef.current, selectedId)
 
       controles = new OrbitControls(camera, tela.domElement)
-      controles.target.set(0, alcance * 0.05, 0)
+      controles.target.set(0, alcance * 0.02, 0)
       controles.enableDamping = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
-      controles.dampingFactor = 0.08
-      controles.maxPolarAngle = Math.PI / 2.08
-      controles.minDistance = alcance * 0.25
-      controles.maxDistance = alcance * 2.6
+      controles.dampingFactor = 0.12
+      controles.rotateSpeed = 0.55
+      controles.zoomSpeed = 0.7
+      controles.maxPolarAngle = Math.PI / 2.04
+      controles.minDistance = mostrandoFazendas ? Math.max(alcance * 0.012, 30) : alcance * 0.1
+      controles.maxDistance = alcance * 3.4
       controles.update()
 
       const ponteiro = new THREE.Vector2()
@@ -133,25 +181,43 @@ export function FieldMaquette({
         ponteiro.y = -((evento.clientY - retangulo.top) / retangulo.height) * 2 + 1
         raio.setFromCamera(ponteiro, camera)
         const acerto = raio.intersectObjects(volumes, false)[0]
+        const fazendaId = acerto?.object.userData.fazendaId
+        if (typeof fazendaId === 'string') {
+          onFazendaRef.current?.(fazendaId)
+          return
+        }
         const id = acerto?.object.userData.talhaoId
         if (typeof id === 'string') onSelectRef.current(id)
       }
       tela.domElement.addEventListener('pointerdown', aoPressionar)
       tela.domElement.addEventListener('pointerup', aoSoltar)
 
+      let pousada = false
       const ajustar = () => {
         const largura = palco.clientWidth
         const altura = palco.clientHeight
         if (largura === 0 || altura === 0) return
         camera.aspect = largura / altura
-        camera.updateProjectionMatrix()
+        if (!pousada && controles) {
+          pousarCamera(camera, controles, modelo, largura / altura)
+          pousada = true
+        } else {
+          camera.updateProjectionMatrix()
+        }
         tela.setSize(largura, altura, false)
       }
       observar = new ResizeObserver(ajustar)
       observar.observe(palco)
       ajustar()
 
+      const reduzirMovimento = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      const inicio = performance.now()
+      avancarPlantio(plantios, 0, reduzirMovimento)
       const desenhar = () => {
+        if (!reduzirMovimento) {
+          avancarPlantio(plantios, performance.now() - inicio, false)
+          balancarCopas(copas, performance.now() - inicio)
+        }
         controles?.update()
         tela.render(cena!, camera)
         quadro = requestAnimationFrame(desenhar)
@@ -160,7 +226,7 @@ export function FieldMaquette({
       desenhar()
       setPronto(true)
       setCredito(modelo.terreno || modelo.satelite)
-      setAviso(textoDaMaquete(modelo, featuresRef.current.length))
+      setAviso(textoDaMaquete(modelo, mostrandoFazendas ? fazendasAtuais.length : featuresRef.current.length, mostrandoFazendas))
     }
 
     void montar()
@@ -182,18 +248,20 @@ export function FieldMaquette({
         renderer.domElement.remove()
       }
     }
-  }, [chave, selectedId, visivel])
+  }, [chaveCena, chaveTerreno, selectedId, visivel])
 
-  const instrucao = features.length > 0
-    ? 'Arraste para girar. Clique em um talhão para selecionar.'
-    : 'Arraste para girar. Desenhe um talhão para colocá-lo na maquete.'
+  const instrucao = visaoFazendas
+    ? 'Arraste para ver a maquete. Toque numa fazenda para entrar.'
+    : features.length > 0
+      ? 'Arraste para olhar a lavoura. Ela cresce e volta ao plantio.'
+      : 'Arraste para olhar o terreno. Desenhe um talhão para plantar.'
 
   return (
-    <div className="absolute inset-0 z-10 bg-claridade" role="region" aria-label="Maquete tridimensional da propriedade">
+    <div className="absolute inset-0 z-10 bg-claridade" role="region" aria-label={visaoFazendas ? 'Terreno em 3D das fazendas' : 'Terreno em 3D da propriedade'}>
       <div ref={host} className="h-full w-full" />
       {credito && (
         <a
-          className="absolute top-4 left-4 z-20 text-base text-chuva underline"
+          className="t-link absolute top-4 left-4 z-20 text-base text-chuva"
           href="https://www.maptiler.com/copyright/"
           target="_blank"
           rel="noreferrer"
@@ -215,15 +283,34 @@ export function FieldMaquette({
   )
 }
 
-function textoDaMaquete(modelo: ModeloMaquete, quantidade: number): string {
+function textoDaMaquete(modelo: ModeloMaquete, quantidade: number, deFazendas = false): string {
   if (modelo.terreno && modelo.satelite) return ''
   if (!modelo.terreno && !modelo.satelite) {
-    return quantidade > 0
-      ? 'Imagem e relevo indisponíveis. A maquete mostra os talhões.'
-      : 'Imagem e relevo indisponíveis.'
+    if (quantidade === 0) return 'Imagem e relevo indisponíveis.'
+    return deFazendas
+      ? 'Imagem e relevo indisponíveis. O terreno em 3D mostra as fazendas.'
+      : 'Imagem e relevo indisponíveis. O terreno em 3D mostra os talhões.'
   }
-  if (!modelo.terreno) return 'Relevo indisponível. A maquete segue com a imagem.'
-  return 'Imagem de satélite indisponível. A maquete segue com o relevo.'
+  if (!modelo.terreno) return 'Relevo indisponível. O terreno em 3D segue com a imagem.'
+  return 'Imagem de satélite indisponível. O terreno em 3D segue com o relevo.'
+}
+
+function pousarCamera(
+  camera: THREE.PerspectiveCamera,
+  controles: OrbitControls,
+  modelo: ModeloMaquete,
+  aspecto: number,
+) {
+  const alcance = Math.max(modelo.largura, modelo.profundidade, 80)
+  const fov = 38
+  camera.fov = fov
+  const tanHorizontal = Math.tan((fov * Math.PI) / 360) * Math.max(aspecto, 0.9)
+  const recuo = ((modelo.largura * 1.06) / 2 / tanHorizontal) * 1.05
+  camera.position.set(0, recuo * 0.62, modelo.profundidade / 2 + recuo)
+  camera.updateProjectionMatrix()
+  controles.target.set(0, alcance * 0.02, 0)
+  controles.maxDistance = Math.max(alcance * 3.4, recuo * 3)
+  controles.update()
 }
 
 function base(modelo: ModeloMaquete): THREE.Mesh {
@@ -283,12 +370,15 @@ function adicionarTalhoes(
   modelo: ModeloMaquete,
   features: PlotFeature[],
   selectedId: string | null,
-): THREE.Mesh[] {
+): { volumes: THREE.Mesh[]; plantios: PlantioAnimado[] } {
   const volumes: THREE.Mesh[] = []
+  const plantios: PlantioAnimado[] = []
   const alcance = Math.max(modelo.largura, modelo.profundidade, 80)
-  const espessura = Math.max(alcance * 0.02, 8)
+  const espessura = Math.max(alcance * 0.006, 1.6)
+  let vagas = 2000
 
   for (const feature of features) {
+    try {
     const id = feature.properties.talhaoId
     const aneis = feature.geometry.coordinates.flatMap((anel) => {
       const aberto = anelAberto(anel)
@@ -318,11 +408,11 @@ function adicionarTalhoes(
     const selecionado = id != null && id === selectedId
     const geometria = new THREE.ExtrudeGeometry(forma, { depth: espessura, bevelEnabled: false })
     const material = new THREE.MeshStandardMaterial({
-      color: cor,
-      roughness: 0.58,
+      color: 0x6b4e36,
+      roughness: 0.96,
       metalness: 0,
-      emissive: selecionado ? cor : 0x000000,
-      emissiveIntensity: selecionado ? 0.45 : 0,
+      emissive: selecionado ? 0x3a2a1c : 0x000000,
+      emissiveIntensity: selecionado ? 0.28 : 0,
     })
     const malha = new THREE.Mesh(geometria, material)
     malha.rotation.x = -Math.PI / 2
@@ -338,19 +428,96 @@ function adicionarTalhoes(
     })
     const primeiro = pontos[0]
     if (primeiro) pontos.push(primeiro.clone())
-    cena.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pontos), new THREE.LineBasicMaterial({ color: 0x0f291e })))
+    cena.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pontos), new THREE.LineBasicMaterial({ color: cor })))
+
+    const externoPlano = externo.map(([longitude, latitude]) => modelo.projetar(longitude, latitude))
+    const furos = aneis.slice(1).map((anel) => anel.map(([longitude, latitude]) => modelo.projetar(longitude, latitude)))
+    if (vagas > 0) {
+      const plantio = semearTalhao(
+        cena,
+        externoPlano,
+        furos,
+        feature.properties.tipoCultura,
+        piso + espessura + 0.4,
+        Math.min(560, vagas),
+      )
+      if (plantio) {
+        vagas -= plantio.malha.count
+        plantios.push(plantio)
+      }
+    }
 
     if (features.length <= 24 && feature.properties.nome) {
       const centro = centroDoAnel(externo)
       const ponto = modelo.projetar(centro[0], centro[1])
       const letreiro = rotulo(feature.properties.nome)
-      letreiro.position.set(ponto.x, piso + espessura + alcance * 0.06, -ponto.norte)
-      letreiro.scale.set(alcance * 0.2, alcance * 0.05, 1)
+      letreiro.position.set(ponto.x, piso + espessura + alcance * 0.04, -ponto.norte)
+      letreiro.scale.set(alcance * 0.07, alcance * 0.018, 1)
       cena.add(letreiro)
+    }
+    } catch (erro) {
+      console.error('Talhão fora do terreno 3D', feature.properties.nome, erro)
     }
   }
 
-  return volumes
+  return { volumes, plantios }
+}
+
+function featuresDasFazendas(fazendas: FazendaNaMaquete[]): PlotFeature[] {
+  return fazendas.flatMap((fazenda) => {
+    const anel = anelDaFazenda(fazenda)
+    const pontos = anel.length >= 3
+      ? anel
+      : fazenda.latitude != null && fazenda.longitude != null
+        ? [[fazenda.longitude, fazenda.latitude] as [number, number]]
+        : []
+    const primeiro = pontos[0]
+    if (!primeiro) return []
+    const fechado = pontos.length >= 3 ? [...pontos, pontos[0]!] : [primeiro, primeiro, primeiro]
+    const feature: PlotFeature = {
+      type: 'Feature',
+      properties: { nomeFazenda: fazenda.nome, nome: fazenda.nome, tipoCultura: '', areaHectares: 0 },
+      geometry: { type: 'Polygon', coordinates: [fechado] },
+    }
+    return [feature]
+  })
+}
+
+function anelDaFazenda(fazenda: FazendaNaMaquete): Array<[number, number]> {
+  const bruto = (fazenda.contorno ?? []).flatMap((ponto) => {
+    if (!Number.isFinite(ponto.longitude) || !Number.isFinite(ponto.latitude)) return []
+    return [[ponto.longitude, ponto.latitude] as [number, number]]
+  })
+  return anelAberto(bruto)
+}
+
+function adicionarFazendas(
+  cena: THREE.Scene,
+  modelo: ModeloMaquete,
+  fazendas: FazendaNaMaquete[],
+  copas: Copa[],
+): { volumes: THREE.Object3D[]; plantios: [] } {
+  const volumes: THREE.Object3D[] = []
+  for (const fazenda of fazendas) {
+    try {
+      const anel = anelDaFazenda(fazenda)
+      const pino = fazenda.latitude != null && fazenda.longitude != null
+        ? [fazenda.longitude, fazenda.latitude] as [number, number]
+        : null
+      const peca = montarMaqueteDaFazenda(cena, modelo, {
+        id: fazenda.id,
+        nome: fazenda.nome,
+        cor: fazenda.cor,
+        anel: anel.length >= 3 ? anel : null,
+        pino,
+      })
+      volumes.push(...peca.volumes)
+      copas.push(...peca.copas)
+    } catch (erro) {
+      console.error('Fazenda fora do terreno 3D', fazenda.nome, erro)
+    }
+  }
+  return { volumes, plantios: [] }
 }
 
 function anelAberto(anel: PlotFeature['geometry']['coordinates'][number]): Array<[number, number]> {
@@ -371,7 +538,7 @@ function centroDoAnel(anel: Array<[number, number]>): [number, number] {
   return [soma[0] / anel.length, soma[1] / anel.length]
 }
 
-function rotulo(texto: string): THREE.Sprite {
+function rotulo(texto: string, cor = '#1a2216'): THREE.Sprite {
   const tela = document.createElement('canvas')
   tela.width = 512
   tela.height = 128
@@ -379,7 +546,7 @@ function rotulo(texto: string): THREE.Sprite {
   if (contexto) {
     contexto.fillStyle = '#f6f8f3'
     contexto.fillRect(8, 28, 496, 72)
-    contexto.strokeStyle = '#1a2216'
+    contexto.strokeStyle = cor
     contexto.lineWidth = 4
     contexto.strokeRect(8, 28, 496, 72)
     contexto.fillStyle = '#1a2216'
@@ -404,13 +571,15 @@ function texturaDe(imagem: HTMLCanvasElement | null, renderer: THREE.WebGLRender
 }
 
 function descartar(cena: THREE.Scene) {
+  const materiais = new Set<THREE.Material>()
   cena.traverse((objeto) => {
     const malha = objeto as THREE.Mesh
-    malha.geometry?.dispose()
+    if (!objeto.userData.geometriaCompartilhada) malha.geometry?.dispose()
     const material = malha.material
-    if (Array.isArray(material)) material.forEach(descartarMaterial)
-    else if (material) descartarMaterial(material)
+    if (Array.isArray(material)) material.forEach((item) => materiais.add(item))
+    else if (material) materiais.add(material)
   })
+  materiais.forEach(descartarMaterial)
 }
 
 function descartarMaterial(material: THREE.Material) {

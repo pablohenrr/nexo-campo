@@ -1,4 +1,4 @@
-import { PencilLine, Plus } from 'lucide-react'
+import { PencilLine, Plus, Trash2 } from 'lucide-react'
 import type { Fazenda } from '@/features/farms/types/index.ts'
 import { hectares } from '@/shared/lib/format.ts'
 import { MetricDigits } from '@/shared/components/ui/metric-digits.tsx'
@@ -13,6 +13,7 @@ export function FarmHeader({
   onFazenda,
   onAdicionar,
   onEditar,
+  onApagar,
   onRegistrar,
   onDesenhar,
   desenhando,
@@ -25,6 +26,7 @@ export function FarmHeader({
   onFazenda: (id: string) => void
   onAdicionar: () => void
   onEditar: () => void
+  onApagar: () => void
   onRegistrar: () => void
   onDesenhar: () => void
   desenhando: boolean
@@ -80,6 +82,10 @@ export function FarmHeader({
             Nova fazenda
           </Button>
         </div>
+        <Button variant="quiet" className="w-full gap-2 whitespace-nowrap px-3 text-perigo" onClick={onApagar}>
+          <Trash2 aria-hidden="true" size={18} />
+          Apagar fazenda
+        </Button>
       </div>
       <div className="t-horizonte mt-6" aria-hidden="true" />
     </header>
