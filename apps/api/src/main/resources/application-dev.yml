@@ -5,3 +5,5 @@ spring:
 app:
   alertas-climaticos:
     fontes: reais
+  noticias:
+    fontes: reais
