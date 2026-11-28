@@ -105,7 +105,7 @@ export function RegisterPage() {
       </form>
       <p className="mt-8 text-base text-nevoa">
         Já tem conta?{' '}
-        <Link to="/entrar" className="text-chuva underline">Entrar</Link>
+        <Link to="/entrar" className="t-link text-chuva">Entrar</Link>
       </p>
     </AuthSplit>
   )

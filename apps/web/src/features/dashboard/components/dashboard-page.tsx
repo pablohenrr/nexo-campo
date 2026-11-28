@@ -1,16 +1,19 @@
-import { useEffect, useReducer, useState } from 'react'
+import { useEffect, useMemo, useReducer, useState } from 'react'
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router'
 import { criarAtividade, listarAtividades } from '@/features/activities/api.ts'
 import type { AtividadeRequest, OcorrenciaRequest } from '@/features/activities/types/index.ts'
 import { criarOcorrencia, enviarMensagem, listarMensagens, listarOcorrencias } from '@/features/diagnosis/api.ts'
-import { listarFazendas } from '@/features/farms/api.ts'
+import { sessaoAtual } from '@/features/auth/session.ts'
+import { listarFazendas, apagarFazenda } from '@/features/farms/api.ts'
+import { armarEstreia } from '@/features/weather/estreia-alertas.ts'
 import { CreateFarmModal } from '@/features/farms/components/create-farm-modal.tsx'
 import type { Fazenda, TalhaoRequest } from '@/features/farms/types/index.ts'
 import { criarTalhao, listarTalhoes } from '@/features/plots/api.ts'
 import { estadoDoTalhao } from '@/features/plots/status.ts'
 import { buildPolygonWkt } from '@/features/maps/wkt.ts'
 import { areaDaFazenda, montarFeatures } from '@/features/dashboard/geo.ts'
+import { corDaFazenda } from '@/features/maps/farm-color.ts'
 import { estadoInicial, reduzir } from '@/features/dashboard/state.ts'
 import { montarLinha } from '@/features/dashboard/timeline.ts'
 import { FarmHeader } from '@/features/dashboard/components/farm-header.tsx'
@@ -31,9 +34,24 @@ export function DashboardPage() {
   const [state, dispatch] = useReducer(reduzir, estadoInicial)
   const [novaFazenda, setNovaFazenda] = useState(false)
   const [editarFazenda, setEditarFazenda] = useState(false)
+  const [apagarAberto, setApagarAberto] = useState(false)
+  const [erroApagar, setErroApagar] = useState('')
   const [erroAcao, setErroAcao] = useState('')
   const [painelAberto, setPainelAberto] = useState(false)
+  const [mapaNaFazenda, setMapaNaFazenda] = useState(false)
   const fazendas = useQuery({ queryKey: ['fazendas'], queryFn: listarFazendas })
+  const fazendasNoMapa = useMemo(
+    () =>
+      (fazendas.data ?? []).map((item, indice) => ({
+        id: item.id,
+        nome: item.nome,
+        cor: corDaFazenda(indice),
+        latitude: item.latitude,
+        longitude: item.longitude,
+        contorno: item.contorno,
+      })),
+    [fazendas.data],
+  )
 
   useEffect(() => {
     if (!fazendas.data?.length) return
@@ -107,6 +125,22 @@ export function DashboardPage() {
     },
   })
 
+  const apagar = useMutation({
+    mutationFn: (id: string) => apagarFazenda(id),
+    onSuccess: async () => {
+      setApagarAberto(false)
+      setErroApagar('')
+      setMapaNaFazenda(false)
+      dispatch({ type: 'trocar-fazenda' })
+      await queryClient.invalidateQueries({ queryKey: ['fazendas'] })
+      await queryClient.invalidateQueries({ queryKey: ['alertas-climaticos'] })
+      setParams({}, { replace: true })
+    },
+    onError: (error) => {
+      setErroApagar(error instanceof ApiError ? error.message : 'Não foi possível apagar a fazenda.')
+    },
+  })
+
   const relato = useMutation({
     mutationFn: (envio: { texto: string; arquivo: File | null }) =>
       enviarMensagem({ texto: envio.texto || null, arquivo: envio.arquivo }),
@@ -123,9 +157,23 @@ export function DashboardPage() {
   })
 
   function revelar(talhaoId: string) {
+    setMapaNaFazenda(true)
     dispatch({ type: 'selecionar', talhaoId })
     setPainelAberto(false)
     requestAnimationFrame(() => setPainelAberto(true))
+  }
+
+  function abrirFazenda(id: string) {
+    setMapaNaFazenda(true)
+    if (id === fazenda?.id) return
+    setErroAcao('')
+    dispatch({ type: 'trocar-fazenda' })
+    setParams({ fazenda: id })
+  }
+
+  function voltarAsFazendas() {
+    setMapaNaFazenda(false)
+    dispatch({ type: 'limpar' })
   }
 
   function cancelar() {
@@ -159,7 +207,10 @@ export function DashboardPage() {
           open={novaFazenda}
           onClose={() => setNovaFazenda(false)}
           onCreated={(criada) => {
+            const usuarioId = sessaoAtual()?.usuarioId
+            if (usuarioId) armarEstreia(usuarioId)
             setNovaFazenda(false)
+            setMapaNaFazenda(false)
             setParams({ fazenda: criada.id })
           }}
         />
@@ -173,10 +224,13 @@ export function DashboardPage() {
     estadoDoTalhao(talhao, ocorrencias[index]?.data ?? [], atividades[index]?.data ?? []),
   )
   const features = montarFeatures(fazenda.nome, lista, estados)
-  const fitKey = `${fazenda.id}:${features.map((item) => item.properties.talhaoId).join(',')}`
   const interacao = state.interacao
   const desenhando = interacao.etapa === 'desenhando'
   const nomeando = interacao.etapa === 'nomeando'
+  const talhoesVisiveis = fazendasNoMapa.length < 2 || mapaNaFazenda || desenhando || nomeando || state.talhaoId != null
+  const fitKey = talhoesVisiveis
+    ? `fazenda:${fazenda.id}:${features.map((item) => item.properties.talhaoId).join(',')}`
+    : `visao:${fazendasNoMapa.map((item) => item.id).join(',')}`
   const registrando = interacao.etapa === 'escolhendo' || interacao.etapa === 'escolhendo-talhao' || interacao.etapa === 'preenchendo'
   const talhaoDoRegistro = interacao.etapa === 'preenchendo' ? interacao.talhaoId : state.talhaoId
   const tituloRegistro = tituloDoRegistro(interacao, lista.find((talhao) => talhao.id === talhaoDoRegistro)?.nome ?? null)
@@ -235,13 +289,13 @@ export function DashboardPage() {
           ativos={ativos}
           alertas={alertas}
           desenhando={desenhando || nomeando}
-          onFazenda={(id) => {
-            setErroAcao('')
-            dispatch({ type: 'trocar-fazenda' })
-            setParams({ fazenda: id })
-          }}
+          onFazenda={abrirFazenda}
           onAdicionar={() => setNovaFazenda(true)}
           onEditar={() => setEditarFazenda(true)}
+          onApagar={() => {
+            setErroApagar('')
+            setApagarAberto(true)
+          }}
           onRegistrar={() => {
             setErroAcao('')
             if (!wide) dispatch({ type: 'ver-feed' })
@@ -249,6 +303,7 @@ export function DashboardPage() {
           }}
           onDesenhar={() => {
             setErroAcao('')
+            setMapaNaFazenda(true)
             if (!wide) dispatch({ type: 'ver-mapa' })
             dispatch({ type: 'iniciar-desenho' })
           }}
@@ -330,7 +385,11 @@ export function DashboardPage() {
                 : null
             }
             fitKey={fitKey}
-            farmOutline={fazenda.contorno}
+            fazendas={fazendasNoMapa}
+            fazendaId={fazenda.id}
+            talhoesVisiveis={talhoesVisiveis}
+            onFazenda={abrirFazenda}
+            onVoltar={voltarAsFazendas}
             visivel={mapaVisivel}
           />
         </div>
@@ -379,6 +438,7 @@ export function DashboardPage() {
         onClose={() => setNovaFazenda(false)}
         onCreated={(criada: Fazenda) => {
           setNovaFazenda(false)
+          setMapaNaFazenda(false)
           setParams({ fazenda: criada.id })
         }}
       />
@@ -388,6 +448,34 @@ export function DashboardPage() {
         onClose={() => setEditarFazenda(false)}
         onCreated={() => setEditarFazenda(false)}
       />
+      <Modal
+        open={apagarAberto}
+        title="Apagar esta fazenda?"
+        onClose={() => {
+          if (!apagar.isPending) setApagarAberto(false)
+        }}
+      >
+        <p className="text-base text-tinta">
+          Os talhões e os registros de {fazenda.nome} saem junto. Não dá para desfazer.
+        </p>
+        {erroApagar && (
+          <p role="alert" className="mt-3 text-base text-perigo">
+            {erroApagar}
+          </p>
+        )}
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Button
+            className="border-perigo bg-perigo text-cerca"
+            disabled={apagar.isPending}
+            onClick={() => apagar.mutate(fazenda.id)}
+          >
+            {apagar.isPending ? 'Apagando…' : 'Apagar fazenda'}
+          </Button>
+          <Button variant="quiet" disabled={apagar.isPending} onClick={() => setApagarAberto(false)}>
+            Cancelar
+          </Button>
+        </div>
+      </Modal>
     </div>
   )
 }
@@ -408,7 +496,10 @@ function Aba({ ativa, onClick, children }: { ativa: boolean; onClick: () => void
     <button
       type="button"
       aria-pressed={ativa}
-      className={cn('min-h-12 flex-1 rounded-full text-base font-medium', ativa ? 'bg-chuva text-cerca' : 'text-nevoa')}
+      className={cn(
+        't-filtro min-h-12 flex-1 rounded-full border text-base font-medium',
+        ativa ? 'border-transparent bg-chuva text-cerca' : 'border-transparent text-nevoa',
+      )}
       onClick={onClick}
     >
       {children}

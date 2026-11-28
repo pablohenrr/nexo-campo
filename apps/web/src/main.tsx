@@ -9,10 +9,16 @@ import './index.css'
 import './styles/motion.css'
 import App from './App.tsx'
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <App />
-    </QueryClientProvider>
-  </StrictMode>,
-)
+if (window.location.hostname === '127.0.0.1' || window.location.hostname === '[::1]') {
+  const destino = new URL(window.location.href)
+  destino.hostname = 'localhost'
+  window.location.replace(destino.href)
+} else {
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <QueryClientProvider client={queryClient}>
+        <App />
+      </QueryClientProvider>
+    </StrictMode>,
+  )
+}

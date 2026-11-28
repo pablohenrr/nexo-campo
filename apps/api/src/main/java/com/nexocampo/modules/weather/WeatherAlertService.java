@@ -12,6 +12,7 @@ import com.nexocampo.modules.identity.User;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -31,6 +32,12 @@ import org.springframework.transaction.annotation.Transactional;
 public class WeatherAlertService {
 
     private static final Logger log = LoggerFactory.getLogger(WeatherAlertService.class);
+
+    /** O que a tela e o sino ainda mostram. O produtor age nesta semana, não num aviso de duas. */
+    static final Duration JANELA = Duration.ofDays(7);
+
+    /** Um dia além da janela, no mesmo desenho da purga das notícias. */
+    static final Duration RETENCAO = Duration.ofDays(8);
 
     private final WeatherEventRepository events;
     private final WeatherEventFarmRepository links;
@@ -79,10 +86,22 @@ public class WeatherAlertService {
         }
     }
 
+    @Transactional
+    public long purge() {
+        OffsetDateTime limite = OffsetDateTime.now(clock).minus(RETENCAO);
+        long apagados = events.deleteByFimBefore(limite);
+        log.info("alertas_climaticos_purga apagados={}", apagados);
+        return apagados;
+    }
+
     @Transactional(readOnly = true)
     public AlertasClimaticosResponse list(User user) {
+        OffsetDateTime desde = OffsetDateTime.now(clock).minus(JANELA);
         Map<UUID, List<WeatherEventFarm>> grouped = new LinkedHashMap<>();
-        for (WeatherEventFarm link : links.findByOwner(user.getId())) {
+        for (WeatherEventFarm link : links.findByOwner(user.getId(), desde)) {
+            if (link.getEvent().getFim().isBefore(desde)) {
+                continue;
+            }
             grouped.computeIfAbsent(link.getEvent().getId(), id -> new ArrayList<>()).add(link);
         }
         Set<UUID> readIds = reads.findEventIdsByUserId(user.getId());
@@ -105,7 +124,7 @@ public class WeatherAlertService {
                     event.getCategoria(),
                     event.getFonte(),
                     frase,
-                    event.getTexto(),
+                    PortugueseText.repair(event.getTexto()),
                     event.getInicio(),
                     event.getFim(),
                     read,
@@ -178,7 +197,8 @@ public class WeatherAlertService {
         event.setCategoria(alert.categoria().name());
         event.setInicio(alert.inicio());
         event.setFim(alert.fim());
-        event.setTexto(alert.texto() == null ? "" : trim(alert.texto()));
+        String texto = alert.texto() == null ? "" : PortugueseText.repair(alert.texto());
+        event.setTexto(trim(texto));
         event.setFrase(WeatherAlertPhrase.of(alert.categoria(), farm.getName()));
         String geometry = alert.geometry().serialized();
         event.setGeometria(geometry == null ? "" : geometry);

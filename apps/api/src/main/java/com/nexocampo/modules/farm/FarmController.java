@@ -38,4 +38,10 @@ public class FarmController {
     public List<FarmService.FarmResponse> findMine(@AuthenticationPrincipal User user) {
         return farmService.findMine(user);
     }
+
+    @DeleteMapping("/{fazendaId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@PathVariable UUID fazendaId, @AuthenticationPrincipal User user) {
+        farmService.delete(fazendaId, user);
+    }
 }

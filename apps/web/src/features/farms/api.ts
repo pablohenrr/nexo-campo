@@ -12,3 +12,7 @@ export function criarFazenda(body: FazendaRequest) {
 export function atualizarFazenda(id: string, body: FazendaRequest) {
   return api<Fazenda>(`/api/fazendas/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(body) })
 }
+
+export function apagarFazenda(id: string) {
+  return api<void>(`/api/fazendas/${encodeURIComponent(id)}`, { method: 'DELETE' })
+}

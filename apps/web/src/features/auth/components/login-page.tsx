@@ -65,7 +65,7 @@ export function LoginPage() {
       </form>
       <p className="mt-8 text-base text-nevoa">
         Ainda não tem conta?{' '}
-        <Link to="/cadastrar" className="text-chuva underline">Criar conta</Link>
+        <Link to="/cadastrar" className="t-link text-chuva">Criar conta</Link>
       </p>
       <p className="mt-4 text-base text-nevoa">Conta de demonstração: demo@nexocampo.local / password</p>
     </AuthSplit>

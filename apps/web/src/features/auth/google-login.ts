@@ -17,7 +17,7 @@ export function origemDaApi(): string {
   const configurada = import.meta.env.VITE_API_ORIGIN?.trim()
   if (configurada) return new URL(configurada).origin
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname)
-  if (local) return `${window.location.protocol}//${window.location.hostname}:8080`
+  if (local) return `${window.location.protocol}//localhost:8080`
   return window.location.origin
 }
 

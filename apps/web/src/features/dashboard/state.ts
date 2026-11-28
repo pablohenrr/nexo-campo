@@ -39,7 +39,7 @@ export type DashboardEvento =
 export const estadoInicial: DashboardState = {
   talhaoId: null,
   vista: 'feed',
-  modo: 'mapa',
+  modo: 'satelite',
   interacao: { etapa: 'observando' },
   revelacao: 0,
 }
@@ -57,7 +57,7 @@ export function reduzir(state: DashboardState, evento: DashboardEvento): Dashboa
     case 'modo':
       return { ...state, modo: evento.modo }
     case 'iniciar-desenho':
-      return { ...state, vista: 'mapa', interacao: { etapa: 'desenhando', pontos: [] } }
+      return { ...state, vista: 'mapa', modo: 'satelite', interacao: { etapa: 'desenhando', pontos: [] } }
     case 'vertice':
       if (state.interacao.etapa !== 'desenhando') return state
       return {
@@ -80,7 +80,7 @@ export function reduzir(state: DashboardState, evento: DashboardEvento): Dashboa
       return { ...state, interacao: { etapa: 'escolhendo' } }
     case 'escolher-registro':
       if (evento.registro === 'talhao') {
-        return { ...state, vista: 'mapa', interacao: { etapa: 'desenhando', pontos: [] } }
+        return { ...state, vista: 'mapa', modo: 'satelite', interacao: { etapa: 'desenhando', pontos: [] } }
       }
       if (evento.registro === 'mensagem') {
         return { ...state, interacao: { etapa: 'preenchendo', registro: 'mensagem', talhaoId: state.talhaoId } }

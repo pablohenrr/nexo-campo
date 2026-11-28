@@ -82,3 +82,9 @@ app:
     meteo-url: ${OPEN_METEO_URL:https://api.open-meteo.com}
     meteo-api-key: ${OPEN_METEO_API_KEY:}
     timeout: ${ALERTAS_TIMEOUT:15s}
+  noticias:
+    # stub = sem rede, para teste e boot | reais = feeds públicos da lista
+    agendamento: ${NOTICIAS_AGENDAMENTO:true}
+    fontes: ${NOTICIAS_FONTES:stub}
+    cron: ${NOTICIAS_CRON:0 */5 * * * *}
+    timeout: ${NOTICIAS_TIMEOUT:15s}
