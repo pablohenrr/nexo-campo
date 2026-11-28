@@ -30,13 +30,18 @@ public class WeatherAlertCycle {
             return;
         }
         try {
+            long apagados = service.purge();
             if (sources.stream().noneMatch(WeatherAlertSource::isLive)) {
-                log.info("alertas_climaticos_ciclo fonte=stub");
+                log.info("alertas_climaticos_ciclo fonte=stub apagados={}", apagados);
                 return;
             }
             List<IncomingAlert> official = sources.stream().flatMap(source -> official(source).stream()).toList();
             List<Farm> located = farms.findByLatitudeIsNotNullAndLongitudeIsNotNull();
-            log.info("alertas_climaticos_ciclo fazendas={} avisosOficiais={}", located.size(), official.size());
+            log.info(
+                    "alertas_climaticos_ciclo fazendas={} avisosOficiais={} apagados={}",
+                    located.size(),
+                    official.size(),
+                    apagados);
             for (Farm farm : located) {
                 try {
                     List<IncomingAlert> forecast = sources.stream()

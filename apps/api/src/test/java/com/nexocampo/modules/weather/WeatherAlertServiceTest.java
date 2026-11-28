@@ -148,7 +148,7 @@ class WeatherAlertServiceTest {
         WeatherEventFarm second = new WeatherEventFarm();
         second.setEvent(event);
         second.setFarm(farm("Fazenda Boa Vista", -23.36, -51.20));
-        when(links.findByOwner(owner.getId())).thenReturn(List.of(first, second));
+        when(links.findByOwner(owner.getId(), now.minus(WeatherAlertService.JANELA))).thenReturn(List.of(first, second));
         when(reads.findEventIdsByUserId(owner.getId())).thenReturn(Set.of());
 
         AlertasClimaticosResponse response = service.list(owner);
@@ -161,6 +161,31 @@ class WeatherAlertServiceTest {
     }
 
     @Test
+    void listDropsAStormThatEndedBeforeTheWeek() {
+        User owner = user();
+        WeatherEvent recent = event("CHUVA", now.minusDays(2), now.minusDays(1));
+        WeatherEvent old = event("TEMPESTADE", now.minusDays(20), now.minusDays(19));
+        when(links.findByOwner(owner.getId(), now.minus(WeatherAlertService.JANELA)))
+                .thenReturn(List.of(link(recent), link(old)));
+        when(reads.findEventIdsByUserId(owner.getId())).thenReturn(Set.of());
+
+        AlertasClimaticosResponse response = service.list(owner);
+
+        assertThat(response.eventos()).extracting(item -> item.categoria()).containsExactly("CHUVA");
+        assertThat(response.naoLidos()).isEqualTo(1);
+    }
+
+    @Test
+    void purgeDeletesEventsThatEndedMoreThanEightDaysAgo() {
+        when(events.deleteByFimBefore(now.minus(WeatherAlertService.RETENCAO))).thenReturn(3L);
+
+        long removed = service.purge();
+
+        assertThat(removed).isEqualTo(3);
+        verify(events).deleteByFimBefore(now.minus(WeatherAlertService.RETENCAO));
+    }
+
+    @Test
     void preferenceOfAnotherOwnerIsRejected() {
         User owner = user();
         UUID farmId = UUID.randomUUID();
@@ -169,6 +194,24 @@ class WeatherAlertServiceTest {
         assertThatThrownBy(() -> service.preference(owner, farmId))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("Fazenda não encontrada");
+    }
+
+    private WeatherEvent event(String category, OffsetDateTime start, OffsetDateTime end) {
+        WeatherEvent event = new WeatherEvent();
+        ReflectionTestUtils.setField(event, "id", UUID.randomUUID());
+        event.setCategoria(category);
+        event.setFonte("INMET");
+        event.setFrase("NEXO Campo: aviso em Fazenda São João.");
+        event.setInicio(start);
+        event.setFim(end);
+        return event;
+    }
+
+    private WeatherEventFarm link(WeatherEvent event) {
+        WeatherEventFarm link = new WeatherEventFarm();
+        link.setEvent(event);
+        link.setFarm(farm("Fazenda São João", -23.31, -51.16));
+        return link;
     }
 
     private IncomingAlert paranaRain() {

@@ -16,9 +16,10 @@ public interface WeatherEventFarmRepository extends JpaRepository<WeatherEventFa
             join fetch link.event
             join fetch link.farm
             where link.farm.owner.id = :ownerId
+              and link.event.fim >= :desde
             order by link.event.criadoEm desc
             """)
-    List<WeatherEventFarm> findByOwner(@Param("ownerId") UUID ownerId);
+    List<WeatherEventFarm> findByOwner(@Param("ownerId") UUID ownerId, @Param("desde") OffsetDateTime desde);
 
     @Query("""
             select link from WeatherEventFarm link

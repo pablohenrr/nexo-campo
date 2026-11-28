@@ -1,6 +1,7 @@
 package com.nexocampo.modules.weather;
 
 import java.net.http.HttpClient;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -31,7 +32,11 @@ final class WeatherHttp {
         RestClientException last = null;
         for (int attempt = 1; attempt <= 2; attempt++) {
             try {
-                return client.get().uri(uri).retrieve().body(String.class);
+                byte[] body = client.get().uri(uri).retrieve().body(byte[].class);
+                if (body == null) {
+                    return null;
+                }
+                return PortugueseText.repair(new String(body, StandardCharsets.UTF_8));
             } catch (RestClientResponseException ex) {
                 if (ex.getStatusCode().is4xxClientError()) {
                     logFailure(operation, ex, hideFailureDetail);
