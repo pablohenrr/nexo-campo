@@ -41,6 +41,13 @@ public class FarmService {
         return farmRepository.findAllByOwnerIdOrderByName(owner.getId()).stream().map(this::toResponse).toList();
     }
 
+    @Transactional
+    public void delete(UUID farmId, User owner) {
+        Farm farm = farmRepository.findByIdAndOwnerId(farmId, owner.getId())
+                .orElseThrow(() -> new IllegalArgumentException("Fazenda não encontrada"));
+        farmRepository.delete(farm);
+    }
+
     private void apply(Farm farm, FarmRequest request) {
         // Valida o contorno antes de tocar na entidade: entrada inválida não altera nada.
         FarmBoundary boundary = FarmBoundary.fromPins(request.contorno() == null ? null

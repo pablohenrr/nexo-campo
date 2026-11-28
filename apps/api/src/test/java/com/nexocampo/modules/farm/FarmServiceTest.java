@@ -96,6 +96,28 @@ class FarmServiceTest {
         assertThat(response.latitude()).isEqualByComparingTo("-23.31");
     }
 
+    @Test
+    void deleteRemovesOnlyTheOwnersFarm() {
+        UUID farmId = UUID.randomUUID();
+        Farm existing = new Farm();
+        when(farmRepository.findByIdAndOwnerId(farmId, owner.getId())).thenReturn(Optional.of(existing));
+
+        service.delete(farmId, owner);
+
+        verify(farmRepository).delete(existing);
+    }
+
+    @Test
+    void deleteOfAnotherOwnersFarmIsRejected() {
+        UUID farmId = UUID.randomUUID();
+        when(farmRepository.findByIdAndOwnerId(farmId, owner.getId())).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.delete(farmId, owner))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Fazenda não encontrada");
+        verify(farmRepository, never()).delete(any(Farm.class));
+    }
+
     private static FarmService.FarmRequest request(String nome, List<FarmService.Coordenada> contorno) {
         return new FarmService.FarmRequest(nome, null, "Londrina", "PR", contorno);
     }

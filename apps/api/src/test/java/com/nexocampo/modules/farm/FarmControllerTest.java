@@ -2,8 +2,10 @@ package com.nexocampo.modules.farm;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -60,6 +62,16 @@ class FarmControllerTest {
         mockMvc.perform(put("/api/fazendas/{id}", id).contentType(MediaType.APPLICATION_JSON).content(BODY))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.nome").value("Fazenda Boa Vista"));
+    }
+
+    @Test
+    void deleteReturnsNoContent() throws Exception {
+        UUID id = UUID.randomUUID();
+
+        mockMvc.perform(delete("/api/fazendas/{fazendaId}", id))
+                .andExpect(status().isNoContent());
+
+        verify(farmService).delete(eq(id), any());
     }
 
     @Test
