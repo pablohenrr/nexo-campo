@@ -26,7 +26,16 @@ export function Header({
       >
         <Menu aria-hidden="true" size={20} />
       </button>
-      <p className="text-xl font-semibold tracking-tight">NEXO</p>
+      <NavLink
+        to="/"
+        end
+        className="text-xl font-semibold tracking-tight"
+        onClick={() => {
+          if (menuAberto) onMenu()
+        }}
+      >
+        NEXO
+      </NavLink>
       <nav aria-label="Áreas" className="hidden min-w-0 flex-1 lg:block">
         <ul className="flex items-center gap-1">
           {areas.map((item) => (
