@@ -3,6 +3,7 @@ package com.nexocampo.modules.weather;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -62,6 +63,20 @@ class WeatherAlertServiceTest {
 
         service.apply(goias, List.of(paranaRain()), List.of());
 
+        verify(links, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void farmDeletedBeforeTheCycleReachesItIsSkipped() {
+        Farm gone = new Farm();
+        ReflectionTestUtils.setField(gone, "id", UUID.randomUUID());
+        gone.setLatitude(BigDecimal.valueOf(-23.31));
+        gone.setLongitude(BigDecimal.valueOf(-51.16));
+        when(farms.findById(gone.getId())).thenReturn(Optional.empty());
+
+        service.apply(gone, List.of(paranaRain()), List.of());
+
+        verify(preferences, never()).findByFarm_Id(any());
         verify(links, never()).saveAndFlush(any());
     }
 
@@ -165,8 +180,8 @@ class WeatherAlertServiceTest {
         User owner = user();
         WeatherEvent recent = event("CHUVA", now.minusDays(2), now.minusDays(1));
         WeatherEvent old = event("TEMPESTADE", now.minusDays(20), now.minusDays(19));
-        when(links.findByOwner(owner.getId(), now.minus(WeatherAlertService.JANELA)))
-                .thenReturn(List.of(link(recent), link(old)));
+        List<WeatherEventFarm> owned = List.of(link(recent), link(old));
+        when(links.findByOwner(owner.getId(), now.minus(WeatherAlertService.JANELA))).thenReturn(owned);
         when(reads.findEventIdsByUserId(owner.getId())).thenReturn(Set.of());
 
         AlertasClimaticosResponse response = service.list(owner);
@@ -235,6 +250,8 @@ class WeatherAlertServiceTest {
         farm.setName(name);
         farm.setLatitude(BigDecimal.valueOf(latitude));
         farm.setLongitude(BigDecimal.valueOf(longitude));
+        // O serviço relê a fazenda dentro da transação; o repositório devolve a mesma.
+        lenient().when(farms.findById(farm.getId())).thenReturn(Optional.of(farm));
         return farm;
     }
 
