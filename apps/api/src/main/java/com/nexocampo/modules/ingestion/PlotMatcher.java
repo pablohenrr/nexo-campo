@@ -15,6 +15,8 @@ final class PlotMatcher {
 
     private static final Pattern PLOT_NUMBER_IN_TEXT = Pattern.compile("talhao\\s*(?:n[o.]?\\s*)?0*(\\d+)");
     private static final Pattern FIRST_NUMBER = Pattern.compile("0*(\\d+)");
+    private static final Pattern CITED_PLOT = Pattern.compile(
+            "talh[aã]o\\s*(?:n[º°o.]?\\s*)?\\d+", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
     private PlotMatcher() {
     }
@@ -47,6 +49,18 @@ final class PlotMatcher {
         return single(plotNames.stream()
                 .filter(name -> number.equals(firstNumber(name)))
                 .toList());
+    }
+
+    /**
+     * O trecho em que o texto cita um talhão pelo número ("talhão 1", "talhao nº 03"), como foi escrito
+     * ou transcrito. Serve para avisar o produtor quando o registro caiu num talhão de outro nome.
+     */
+    static Optional<String> citedReference(String text) {
+        if (text == null || text.isBlank()) {
+            return Optional.empty();
+        }
+        Matcher matcher = CITED_PLOT.matcher(text);
+        return matcher.find() ? Optional.of(matcher.group().strip()) : Optional.empty();
     }
 
     private static Optional<String> single(List<String> candidates) {

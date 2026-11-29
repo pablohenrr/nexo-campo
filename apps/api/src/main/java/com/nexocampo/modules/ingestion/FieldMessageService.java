@@ -136,8 +136,12 @@ public class FieldMessageService {
             return save(record);
         }
 
+        String plotNote = onlyPlotNote(plot.get(), fullText, plots);
         return transactionTemplate.execute(status -> {
             register(record, sender, message, mediaType, interpretation, plot.get(), today);
+            if (plotNote != null) {
+                record.setReply(truncate(record.getReply() + "\n" + plotNote, 1000));
+            }
             return toResponse(fieldMessageRepository.save(record));
         });
     }
@@ -226,6 +230,21 @@ public class FieldMessageService {
             }
         }
         return matched.flatMap(name -> plots.stream().filter(plot -> plot.getName().equals(name)).findFirst());
+    }
+
+    /**
+     * Com um talhão só, o relato cai nele mesmo quando o produtor citou outro ("talhão 1" numa fazenda
+     * cujo único talhão se chama "Baixada"). O registro fica, mas a resposta avisa o que foi citado.
+     */
+    static String onlyPlotNote(Plot chosen, String text, List<Plot> plots) {
+        if (plots.size() != 1) {
+            return null;
+        }
+        return PlotMatcher.citedReference(text)
+                .filter(cited -> PlotMatcher.find(cited, List.of(chosen.getName())).isEmpty())
+                .map(cited -> "Registrei no " + chosen.getName() + ", o único talhão da fazenda; você citou \""
+                        + cited + "\".")
+                .orElse(null);
     }
 
     static EvidenceType mediaTypeOf(IncomingMedia media) {

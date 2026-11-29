@@ -139,6 +139,33 @@ class FieldMessageServiceTest {
         var response = service.receive(sender, IncomingMessage.fromApp("passei veneno hoje", null));
 
         assertThat(response.talhaoId()).isEqualTo(plot01.getId());
+        assertThat(response.resposta()).doesNotContain("único talhão");
+    }
+
+    @Test
+    void warnsWhenTheOnlyPlotIsNotThePlotTheProducerCited() {
+        Plot baixada = plot("Baixada");
+        when(plotRepository.findAllByFarmOwnerIdOrderByName(sender.getId())).thenReturn(List.of(baixada));
+        when(interpreter.interpret(any())).thenReturn(activity(null, List.of()));
+        when(activityService.create(eq(baixada.getId()), any(), eq(sender))).thenReturn(activityResponse(UUID.randomUUID()));
+
+        var response = service.receive(sender, IncomingMessage.fromApp("Adubei o talhão 1 hoje", null));
+
+        assertThat(response.talhaoId()).isEqualTo(baixada.getId());
+        assertThat(response.resposta())
+                .startsWith("✅ Atividade registrada no Baixada")
+                .endsWith("\nRegistrei no Baixada, o único talhão da fazenda; você citou \"talhão 1\".");
+    }
+
+    @Test
+    void doesNotWarnWhenTheCitedNumberIsTheOnlyPlot() {
+        when(plotRepository.findAllByFarmOwnerIdOrderByName(sender.getId())).thenReturn(List.of(plot01));
+        when(interpreter.interpret(any())).thenReturn(activity(null, List.of()));
+        when(activityService.create(eq(plot01.getId()), any(), eq(sender))).thenReturn(activityResponse(UUID.randomUUID()));
+
+        var response = service.receive(sender, IncomingMessage.fromApp("Adubei o talhão 1 hoje", null));
+
+        assertThat(response.resposta()).doesNotContain("único talhão");
     }
 
     @Test
