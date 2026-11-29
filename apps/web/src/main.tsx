@@ -5,6 +5,7 @@ import '@fontsource/inter/400.css'
 import '@fontsource/inter/500.css'
 import '@fontsource/inter/600.css'
 import { queryClient } from '@/shared/lib/query.ts'
+import { registrarServiceWorker } from '@/shared/offline/registrar-sw.ts'
 import './index.css'
 import './styles/motion.css'
 import App from './App.tsx'
@@ -14,6 +15,7 @@ if (window.location.hostname === '127.0.0.1' || window.location.hostname === '[:
   destino.hostname = 'localhost'
   window.location.replace(destino.href)
 } else {
+  registrarServiceWorker()
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <QueryClientProvider client={queryClient}>

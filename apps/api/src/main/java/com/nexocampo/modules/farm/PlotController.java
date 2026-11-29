@@ -27,6 +27,24 @@ public class PlotController {
         return plotService.create(fazendaId, request, user);
     }
 
+    @PutMapping("/{talhaoId}")
+    public PlotService.PlotResponse update(
+            @PathVariable UUID fazendaId,
+            @PathVariable UUID talhaoId,
+            @Valid @RequestBody PlotService.PlotRequest request,
+            @AuthenticationPrincipal User user) {
+        return plotService.update(fazendaId, talhaoId, request, user);
+    }
+
+    @DeleteMapping("/{talhaoId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(
+            @PathVariable UUID fazendaId,
+            @PathVariable UUID talhaoId,
+            @AuthenticationPrincipal User user) {
+        plotService.delete(fazendaId, talhaoId, user);
+    }
+
     @GetMapping
     public List<PlotService.PlotResponse> findByFarm(
             @PathVariable UUID fazendaId,

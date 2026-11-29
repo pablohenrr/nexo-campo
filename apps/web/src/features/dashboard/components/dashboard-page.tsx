@@ -3,7 +3,8 @@ import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/rea
 import { useSearchParams } from 'react-router'
 import { criarAtividade, listarAtividades } from '@/features/activities/api.ts'
 import type { AtividadeRequest, OcorrenciaRequest } from '@/features/activities/types/index.ts'
-import { criarOcorrencia, enviarMensagem, listarMensagens, listarOcorrencias } from '@/features/diagnosis/api.ts'
+import { criarOcorrencia, listarMensagens, listarOcorrencias } from '@/features/diagnosis/api.ts'
+import { enviarRelato } from '@/features/messages/envio.ts'
 import { sessaoAtual } from '@/features/auth/session.ts'
 import { listarFazendas, apagarFazenda } from '@/features/farms/api.ts'
 import { armarEstreia } from '@/features/weather/estreia-alertas.ts'
@@ -142,8 +143,9 @@ export function DashboardPage() {
   })
 
   const relato = useMutation({
+    // Sem internet o relato fica guardado no aparelho e sai sozinho quando a conexão volta.
     mutationFn: (envio: { texto: string; arquivo: File | null }) =>
-      enviarMensagem({ texto: envio.texto || null, arquivo: envio.arquivo }),
+      enviarRelato({ texto: envio.texto || null, arquivo: envio.arquivo }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['mensagens'] })
       await queryClient.invalidateQueries({ queryKey: ['atividades'] })

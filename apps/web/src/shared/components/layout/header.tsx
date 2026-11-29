@@ -2,7 +2,7 @@ import { Menu } from 'lucide-react'
 import { NavLink } from 'react-router'
 import { WeatherAlertBell } from '@/features/weather/components/weather-alert-bell.tsx'
 import { AccountMenu } from '@/shared/components/layout/account-menu.tsx'
-import { areas } from '@/shared/components/layout/sidebar.tsx'
+import { areas } from '@/shared/components/layout/areas.ts'
 import { cn } from '@/shared/lib/cn.ts'
 import type { Sessao } from '@/shared/types/auth.ts'
 

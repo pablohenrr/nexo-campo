@@ -39,6 +39,27 @@ public class ActivityService {
         return toResponse(activityRepository.save(activity));
     }
 
+    @Transactional
+    public ActivityResponse update(UUID plotId, UUID activityId, ActivityRequest request, User owner) {
+        Activity activity = ownActivity(plotId, activityId, owner);
+        activity.setType(request.tipo());
+        activity.setDescription(request.descricao());
+        activity.setActivityDate(request.dataAtividade());
+        activity.setCost(request.custo());
+        activity.setInputs(request.insumos());
+        return toResponse(activityRepository.save(activity));
+    }
+
+    @Transactional
+    public void delete(UUID plotId, UUID activityId, User owner) {
+        activityRepository.delete(ownActivity(plotId, activityId, owner));
+    }
+
+    private Activity ownActivity(UUID plotId, UUID activityId, User owner) {
+        return activityRepository.findByIdAndPlotIdAndPlotFarmOwnerId(activityId, plotId, owner.getId())
+                .orElseThrow(() -> new IllegalArgumentException("Atividade não encontrada"));
+    }
+
     @Transactional(readOnly = true)
     public List<ActivityResponse> findByPlot(UUID plotId, User owner) {
         plotRepository.findByIdAndFarmOwnerId(plotId, owner.getId())

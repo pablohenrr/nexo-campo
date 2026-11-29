@@ -25,6 +25,8 @@ spring:
 
 server:
   port: ${SERVER_PORT:8080}
+  # framework atrás do Nginx/proxy de produção, para redirecionamentos (OAuth) usarem o domínio público.
+  forward-headers-strategy: ${FORWARD_HEADERS_STRATEGY:none}
   servlet:
     session:
       timeout: 5m
@@ -88,3 +90,10 @@ app:
     fontes: ${NOTICIAS_FONTES:stub}
     cron: ${NOTICIAS_CRON:0 */5 * * * *}
     timeout: ${NOTICIAS_TIMEOUT:15s}
+  doencas:
+    # auto = IA de visão quando AI_PROVIDER=openai-compatible, senão simulado | ia | http | stub
+    # Detalhes em docs/api/diagnostico-doencas.md
+    provedor: ${DOENCAS_PROVEDOR:auto}
+    url: ${DOENCAS_MODELO_URL:}
+    timeout: ${DOENCAS_TIMEOUT:30s}
+    limiar-confianca: ${DOENCAS_LIMIAR_CONFIANCA:0.6}

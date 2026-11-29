@@ -2,6 +2,7 @@ package com.nexocampo.modules.ingestion;
 
 import com.nexocampo.modules.identity.User;
 import java.util.List;
+import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -27,8 +28,13 @@ public class FieldMessageController {
     public FieldMessageService.FieldMessageResponse receive(
             @RequestParam(name = "texto", required = false) String texto,
             @RequestPart(name = "arquivo", required = false) MultipartFile arquivo,
+            @RequestHeader(name = "Idempotency-Key", required = false) UUID chaveEnvio,
             @AuthenticationPrincipal User user) {
-        return fieldMessageService.receive(user, IncomingMessage.fromApp(texto, IncomingMedia.fromUpload(arquivo)));
+        IncomingMedia media = IncomingMedia.fromUpload(arquivo);
+        IncomingMessage message = chaveEnvio == null
+                ? IncomingMessage.fromApp(texto, media)
+                : IncomingMessage.fromApp(texto, media, user.getId(), chaveEnvio);
+        return fieldMessageService.receive(user, message);
     }
 
     @GetMapping

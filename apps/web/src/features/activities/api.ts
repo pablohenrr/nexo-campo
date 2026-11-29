@@ -11,3 +11,16 @@ export function criarAtividade(talhaoId: string, body: AtividadeRequest) {
     body: JSON.stringify(body),
   })
 }
+
+export function atualizarAtividade(talhaoId: string, atividadeId: string, body: AtividadeRequest) {
+  return api<Atividade>(`/api/talhoes/${encodeURIComponent(talhaoId)}/atividades/${encodeURIComponent(atividadeId)}`, {
+    method: 'PUT',
+    body: JSON.stringify(body),
+  })
+}
+
+export function apagarAtividade(talhaoId: string, atividadeId: string) {
+  return api<void>(`/api/talhoes/${encodeURIComponent(talhaoId)}/atividades/${encodeURIComponent(atividadeId)}`, {
+    method: 'DELETE',
+  })
+}

@@ -8,6 +8,7 @@ import { Button } from '@/shared/components/ui/button.tsx'
 import { cn } from '@/shared/lib/cn.ts'
 
 type MesaGuardada = { itens: Noticia[]; veiculos: string[] }
+type Estreia = { chave: string; conhecidos: Set<string>; novos: Set<string> }
 
 export function NewsPage() {
   const [params, setParams] = useSearchParams()
@@ -17,8 +18,8 @@ export function NewsPage() {
   const secaoRef = useRef<HTMLElement>(null)
   const painelRef = useRef<HTMLDivElement>(null)
   const itensRef = useRef<Noticia[]>([])
-  const conhecidos = useRef(new Set<string>())
   const [periodoMove, setPeriodoMove] = useState(false)
+  const [estreia, setEstreia] = useState<Estreia>({ chave: '', conhecidos: new Set(), novos: new Set() })
   const noticias = useQuery({
     queryKey: noticiasKey(janela),
     queryFn: () => listarNoticias(janela),
@@ -32,7 +33,10 @@ export function NewsPage() {
     : noticias.data?.veiculos?.length
       ? noticias.data.veiculos
       : [...new Set(itens.map((item) => item.veiculo))]
-  itensRef.current = itens
+
+  useEffect(() => {
+    itensRef.current = itens
+  })
 
   useEffect(() => {
     let cancelado = false
@@ -67,12 +71,21 @@ export function NewsPage() {
     return true
   })
 
-  useEffect(() => {
-    for (const item of itens) conhecidos.current.add(item.id)
-  }, [itens])
+  // Só a lista que acabou de chegar entra animada; trocar de fonte não reanima o que já estava na tela.
+  const chaveEstreia = `${veiculoAtivo}#${itens.map((item) => item.id).join('|')}`
+  if (estreia.chave !== chaveEstreia) {
+    const mesmaFonte = estreia.chave.startsWith(`${veiculoAtivo}#`)
+    const novos = new Set(itens.filter((item) => !estreia.conhecidos.has(item.id)).map((item) => item.id))
+    setEstreia({
+      chave: chaveEstreia,
+      conhecidos: new Set([...estreia.conhecidos, ...itens.map((item) => item.id)]),
+      novos: mesmaFonte || estreia.chave === '' ? novos : new Set(),
+    })
+  }
 
   useEffect(() => {
-    setPeriodoMove(true)
+    const quadro = requestAnimationFrame(() => setPeriodoMove(true))
+    return () => cancelAnimationFrame(quadro)
   }, [])
 
   function definir(proxima: JanelaNoticias) {
@@ -139,16 +152,16 @@ export function NewsPage() {
         <ul>
           {visiveis.map((item, indice) => {
             const resumo = item.resumo.trim()
-            const estreia = !listaCheia && !conhecidos.current.has(item.id)
+            const estreante = !listaCheia && estreia.novos.has(item.id)
             return (
               <li
                 key={item.id}
                 className={cn(
                   'grid min-w-0 gap-2 border-b border-linha px-6 py-4 @min-[56rem]:grid-cols-[11.5rem_minmax(0,12rem)_minmax(0,1fr)_auto] @min-[56rem]:items-start @min-[56rem]:gap-x-8 @min-[56rem]:px-8',
                   listaCheia && 'news-linha',
-                  estreia && 'news-rise',
+                  estreante && 'news-rise',
                 )}
-                style={estreia ? { animationDelay: `${indice * 28}ms` } : undefined}
+                style={estreante ? { animationDelay: `${indice * 28}ms` } : undefined}
               >
                 <p className="text-base whitespace-nowrap text-nevoa">{quando(item.publicadoEm, item.veiculo)}</p>
                 <div className="min-w-0">

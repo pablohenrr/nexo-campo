@@ -27,6 +27,24 @@ public class ActivityController {
         return activityService.create(talhaoId, request, user);
     }
 
+    @PutMapping("/{atividadeId}")
+    public ActivityService.ActivityResponse update(
+            @PathVariable UUID talhaoId,
+            @PathVariable UUID atividadeId,
+            @Valid @RequestBody ActivityService.ActivityRequest request,
+            @AuthenticationPrincipal User user) {
+        return activityService.update(talhaoId, atividadeId, request, user);
+    }
+
+    @DeleteMapping("/{atividadeId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(
+            @PathVariable UUID talhaoId,
+            @PathVariable UUID atividadeId,
+            @AuthenticationPrincipal User user) {
+        activityService.delete(talhaoId, atividadeId, user);
+    }
+
     @GetMapping
     public List<ActivityService.ActivityResponse> findByPlot(
             @PathVariable UUID talhaoId,
