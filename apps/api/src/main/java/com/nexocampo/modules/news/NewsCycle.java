@@ -40,6 +40,7 @@ public class NewsCycle {
             }
             OffsetDateTime now = OffsetDateTime.now();
             long apagadas = ingest.purge(now);
+            editor.iniciarCiclo();
             int salvas = 0;
             for (NewsSource source : NewsSource.FONTES) {
                 try {
