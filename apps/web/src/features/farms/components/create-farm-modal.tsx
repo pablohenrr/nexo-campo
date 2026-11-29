@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Search, Trash2, Undo2 } from 'lucide-react'
 import { atualizarFazenda, criarFazenda } from '@/features/farms/api.ts'
+import { areaEmHectares, avisosDeArea, lerHectares } from '@/features/farms/area.ts'
 import { buscaDisponivel, buscarEndereco, MapTilerError, type ResultadoEndereco } from '@/features/farms/geocoding.ts'
 import { FarmOutlineMap, type Destino } from '@/features/farms/components/farm-outline-map.tsx'
 import type { Coordenada, Fazenda, FazendaRequest } from '@/features/farms/types/index.ts'
@@ -11,10 +12,22 @@ import { Field, TextInput } from '@/shared/components/ui/field.tsx'
 import { Modal } from '@/shared/components/ui/modal.tsx'
 
 const minimoPinos = 3
+const formatoArea = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+
+/** Na edição, só traz a área para o campo quando ela foi informada à mão (difere da área do desenho). */
+function areaInformada(fazenda?: Fazenda): string {
+  if (fazenda?.areaTotalHectares == null) return ''
+  const desenhada = fazenda.contorno ? areaEmHectares(fazenda.contorno) : null
+  if (desenhada != null && Math.abs(desenhada - fazenda.areaTotalHectares) <= Math.max(0.05, desenhada * 0.001)) {
+    return ''
+  }
+  return formatoArea.format(fazenda.areaTotalHectares)
+}
 
 /**
  * Cadastro e edição da fazenda. O contorno marcado com pinos é obrigatório: o backend calcula
- * o centro e a área a partir dele. A busca de endereço só move o mapa.
+ * o centro e a área a partir dele. O produtor pode informar a área total; sem ela, vale a do contorno.
+ * A busca de endereço só move o mapa.
  */
 export function CreateFarmModal({
   open,
@@ -56,6 +69,9 @@ function Formulario({
   const [municipio, setMunicipio] = useState(fazenda?.municipio ?? '')
   const [estado, setEstado] = useState(fazenda?.estado ?? '')
   const [pinos, setPinos] = useState<Coordenada[]>(fazenda?.contorno ?? [])
+  const [area, setArea] = useState(() => areaInformada(fazenda))
+  /** Os avisos de área que a pessoa já viu; com eles na tela, o próximo clique salva mesmo assim. */
+  const [avisosVistos, setAvisosVistos] = useState('')
   const [erro, setErro] = useState('')
   const [destino, setDestino] = useState<Destino | null>(() =>
     !fazenda?.contorno?.length && fazenda?.latitude != null && fazenda.longitude != null
@@ -92,16 +108,31 @@ function Formulario({
       setErro(`Marque pelo menos ${minimoPinos} cantos da fazenda no mapa.`)
       return
     }
+    const areaTotalHectares = lerHectares(area)
+    if (areaTotalHectares != null && (Number.isNaN(areaTotalHectares) || areaTotalHectares <= 0)) {
+      setErro('A área total é um número em hectares, como 120,5.')
+      return
+    }
+    if (avisos.length > 0 && avisosVistos !== chaveAvisos) {
+      setAvisosVistos(chaveAvisos)
+      return
+    }
     salvar.mutate({
       nome: nome.trim(),
       descricao: descricao.trim() || null,
       municipio: municipio.trim() || null,
       estado: uf || null,
       contorno: pinos,
+      areaTotalHectares,
     })
   }
 
   const faltam = Math.max(0, minimoPinos - pinos.length)
+  const areaDesenhada = areaEmHectares(pinos)
+  const informada = lerHectares(area)
+  const avisos = avisosDeArea(areaDesenhada, informada != null && !Number.isNaN(informada) ? informada : null)
+  const chaveAvisos = avisos.join('\n')
+  const confirmando = avisos.length > 0 && avisosVistos === chaveAvisos
 
   return (
     <form onSubmit={onSubmit} noValidate className="grid gap-6 lg:grid-cols-[18rem_1fr]">
@@ -118,6 +149,20 @@ function Formulario({
         <Field label="Descrição">
           <TextInput value={descricao} disabled={salvando} onChange={(event) => setDescricao(event.target.value)} />
         </Field>
+        <Field label="Área total em hectares (opcional)">
+          <TextInput
+            value={area}
+            inputMode="decimal"
+            placeholder={areaDesenhada != null ? formatoArea.format(areaDesenhada) : 'Ex.: 120,5'}
+            disabled={salvando}
+            onChange={(event) => setArea(event.target.value)}
+          />
+        </Field>
+        <p className="text-base text-nevoa">
+          {area.trim()
+            ? 'Vale a área informada. Apague o campo para usar a do contorno.'
+            : 'Em branco, vale a área calculada pelo contorno do mapa.'}
+        </p>
       </div>
 
       <div className="flex min-w-0 flex-col gap-3">
@@ -140,7 +185,7 @@ function Formulario({
               ? 'Nenhum canto marcado.'
               : faltam > 0
                 ? `${pinos.length} ${pinos.length === 1 ? 'canto marcado' : 'cantos marcados'}. Faltam ${faltam}.`
-                : `${pinos.length} cantos marcados. Contorno fechado.`}
+                : `${pinos.length} cantos marcados. Área calculada: ${formatoArea.format(areaDesenhada ?? 0)} ha.`}
           </span>
           <Button
             variant="quiet"
@@ -162,9 +207,17 @@ function Formulario({
             {erro}
           </p>
         )}
+        {confirmando && (
+          <div role="alert" className="rounded-controle border border-alerta bg-orvalho px-4 py-3 text-base text-tinta">
+            {avisos.map((aviso) => (
+              <p key={aviso}>{aviso}</p>
+            ))}
+            <p className="mt-1 text-nevoa">Se estiver certo, clique em “Salvar mesmo assim”.</p>
+          </div>
+        )}
         <div className="flex gap-2">
           <Button type="submit" disabled={salvando || pinos.length < minimoPinos}>
-            {salvando ? 'Salvando…' : fazenda ? 'Salvar alterações' : 'Cadastrar fazenda'}
+            {salvando ? 'Salvando…' : confirmando ? 'Salvar mesmo assim' : fazenda ? 'Salvar alterações' : 'Cadastrar fazenda'}
           </Button>
           <Button variant="quiet" onClick={onClose} disabled={salvando}>
             Cancelar

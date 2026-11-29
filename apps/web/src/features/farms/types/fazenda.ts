@@ -24,4 +24,6 @@ export type FazendaRequest = {
   estado: string | null
   /** Pinos na ordem em que formam o contorno, sem repetir o primeiro no fim. */
   contorno: Coordenada[]
+  /** Área informada pelo produtor. null: o backend calcula pelo contorno. */
+  areaTotalHectares?: number | null
 }
