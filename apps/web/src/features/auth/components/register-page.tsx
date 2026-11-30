@@ -14,7 +14,6 @@ export function RegisterPage() {
   const [nome, setNome] = useState('')
   const [email, setEmail] = useState('')
   const [telefone, setTelefone] = useState('')
-  const [notificacoesSmsAtivas, setNotificacoesSmsAtivas] = useState(false)
   const [senha, setSenha] = useState('')
   const [erro, setErro] = useState('')
   const [enviando, setEnviando] = useState(false)
@@ -37,7 +36,8 @@ export function RegisterPage() {
           email: email.trim(),
           senha,
           telefone: telefone.trim() || null,
-          notificacoesSmsAtivas,
+          // Envio de SMS fica desligado por enquanto (tem custo); o campo segue na API para quando ligar.
+          notificacoesSmsAtivas: false,
         }),
       }))
     } catch (error) {
@@ -79,16 +79,6 @@ export function RegisterPage() {
             onChange={(event) => setTelefone(event.target.value)}
           />
         </Field>
-        <label className="mb-6 flex items-start gap-3 text-base text-tinta">
-          <input
-            type="checkbox"
-            name="notificacoesSmsAtivas"
-            checked={notificacoesSmsAtivas}
-            onChange={(event) => setNotificacoesSmsAtivas(event.target.checked)}
-            className="mt-1 size-4 accent-chuva"
-          />
-          <span>Quero receber notificações por SMS. Posso alterar essa preferência no meu perfil.</span>
-        </label>
         <Field label="Senha">
           <TextInput
             type="password"

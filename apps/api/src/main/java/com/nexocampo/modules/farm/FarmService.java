@@ -2,6 +2,8 @@ package com.nexocampo.modules.farm;
 
 import com.nexocampo.modules.identity.User;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -64,7 +66,11 @@ public class FarmService {
         // Os alertas climáticos usam estas duas colunas como centro da fazenda.
         farm.setLatitude(center.latitude());
         farm.setLongitude(center.longitude());
-        farm.setTotalAreaHectares(boundary.areaHectares());
+        // A área informada pelo produtor vale mais que a do desenho: o contorno feito com poucos pinos
+        // é aproximado. Sem área informada, fica a calculada pelo contorno.
+        farm.setTotalAreaHectares(request.areaTotalHectares() != null
+                ? request.areaTotalHectares().setScale(3, java.math.RoundingMode.HALF_UP)
+                : boundary.areaHectares());
     }
 
     private FarmResponse toResponse(Farm farm) {
@@ -83,7 +89,15 @@ public class FarmService {
             @Size(max = 120) String municipio,
             @Size(min = 2, max = 2) String estado,
             @NotNull @Size(min = FarmBoundary.MIN_PINS, max = FarmBoundary.MAX_PINS)
-            List<@NotNull @Valid Coordenada> contorno) {}
+            List<@NotNull @Valid Coordenada> contorno,
+            /** Opcional. Nulo: a área é calculada pelo contorno. */
+            @DecimalMin(value = "0.01", message = "A área precisa ser maior que zero")
+            @DecimalMax(value = "1000000", message = "A �rea passa de 1 milh�o de hectares")
+            BigDecimal areaTotalHectares) {
+        public FarmRequest(String nome, String descricao, String municipio, String estado, List<Coordenada> contorno) {
+            this(nome, descricao, municipio, estado, contorno, null);
+        }
+    }
 
     /** contorno é null em fazendas antigas, cadastradas só com latitude/longitude. */
     public record FarmResponse(UUID id, String nome, String descricao, String municipio, String estado,

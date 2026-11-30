@@ -42,6 +42,8 @@ quando o perfil `dev` está ativo.
 | GET | `/api/saude` | Público |
 | POST | `/api/autenticacao/cadastro` | Público |
 | POST | `/api/autenticacao/login` | Público |
+| GET | `/api/usuarios/me` | JWT |
+| PUT | `/api/usuarios/me` | JWT |
 | GET | `/api/usuarios/me/contato` | JWT |
 | PUT | `/api/usuarios/me/contato` | JWT |
 | POST | `/api/fazendas` | JWT |
@@ -49,15 +51,41 @@ quando o perfil `dev` está ativo.
 | PUT | `/api/fazendas/{fazendaId}` | JWT |
 | POST | `/api/fazendas/{fazendaId}/talhoes` | JWT |
 | GET | `/api/fazendas/{fazendaId}/talhoes` | JWT |
+| PUT | `/api/fazendas/{fazendaId}/talhoes/{talhaoId}` | JWT |
+| DELETE | `/api/fazendas/{fazendaId}/talhoes/{talhaoId}` | JWT |
 | POST | `/api/talhoes/{talhaoId}/atividades` | JWT |
 | GET | `/api/talhoes/{talhaoId}/atividades` | JWT |
+| PUT | `/api/talhoes/{talhaoId}/atividades/{atividadeId}` | JWT |
+| DELETE | `/api/talhoes/{talhaoId}/atividades/{atividadeId}` | JWT |
 | POST | `/api/talhoes/{talhaoId}/evidencias` | JWT |
 | GET | `/api/talhoes/{talhaoId}/evidencias` | JWT |
 | POST | `/api/talhoes/{talhaoId}/ocorrencias` | JWT |
 | GET | `/api/talhoes/{talhaoId}/ocorrencias` | JWT |
+| PUT | `/api/talhoes/{talhaoId}/ocorrencias/{ocorrenciaId}` | JWT |
+| PATCH | `/api/talhoes/{talhaoId}/ocorrencias/{ocorrenciaId}/situacao` | JWT |
+| DELETE | `/api/talhoes/{talhaoId}/ocorrencias/{ocorrenciaId}` | JWT |
+| GET | `/api/evidencias/{evidenciaId}/arquivo` | JWT |
+| POST | `/api/evidencias/{evidenciaId}/diagnosticos` | JWT |
+| GET | `/api/talhoes/{talhaoId}/diagnosticos` | JWT |
+| GET | `/api/diagnosticos/catalogo` | JWT |
 | POST | `/api/ingestao/mensagens` | JWT |
 | GET | `/api/ingestao/mensagens` | JWT |
 | POST | `/api/webhooks/**` | Público; implementação no módulo de ingestão |
+
+`GET`/`PUT /api/usuarios/me` trazem e alteram os dados pessoais: `nome` e `telefone` mudam; o
+`email` identifica a conta e só é exibido. A análise de doenças em fotos está em
+[diagnostico-doencas.md](diagnostico-doencas.md).
+
+Edição e exclusão seguem a mesma regra de acesso do cadastro: registro de outra conta responde 400
+`... não encontrado(a)`. Apagar um talhão apaga junto atividades, ocorrências, evidências e análises
+dele (cascata no banco); as mensagens de campo ficam no histórico sem o vínculo. O contorno de um
+talhão muda pelo `PUT` com novo `limiteWkt`. `PATCH .../situacao` recebe `{ "situacao": "RESOLVIDA" }`
+ou `"ABERTA"`.
+
+`POST /api/ingestao/mensagens` aceita o cabeçalho opcional `Idempotency-Key` (UUID gerado no
+aparelho). O app usa a mesma chave ao reenviar um relato guardado sem internet: se a mensagem já
+chegou, a API devolve o registro existente em vez de criar outro. A chave vale só para a conta que
+enviou.
 
 A ingestão com IA (mensagens de texto, áudio e foto que viram atividades e ocorrências) está
 descrita em [ingestao-ia.md](ingestao-ia.md).

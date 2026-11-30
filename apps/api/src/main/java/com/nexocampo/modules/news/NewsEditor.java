@@ -6,4 +6,8 @@ import java.util.List;
 public interface NewsEditor {
 
     List<String> resumir(List<NewsDraft> itens);
+
+    /** Chamado no começo de cada ciclo de notícias, antes da primeira fonte. */
+    default void iniciarCiclo() {
+    }
 }

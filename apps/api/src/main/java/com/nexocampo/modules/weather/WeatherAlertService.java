@@ -62,8 +62,11 @@ public class WeatherAlertService {
     }
 
     @Transactional
-    public void apply(Farm farm, List<IncomingAlert> official, List<IncomingAlert> forecast) {
-        if (farm.getLatitude() == null || farm.getLongitude() == null) {
+    public void apply(Farm detached, List<IncomingAlert> official, List<IncomingAlert> forecast) {
+        // O ciclo lista as fazendas fora desta transação. Vincular o alerta a essa instância solta faz o
+        // Hibernate quebrar (NPE em EntityEntry) na consulta seguinte; por isso a fazenda é relida aqui.
+        Farm farm = farms.findById(detached.getId()).orElse(null);
+        if (farm == null || farm.getLatitude() == null || farm.getLongitude() == null) {
             return;
         }
         EffectivePreference preference = effective(farm.getId());

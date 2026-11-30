@@ -3,6 +3,7 @@ import type { Feature, FeatureCollection, LineString, Polygon } from 'geojson'
 import { LngLatBounds, Map, Marker, NavigationControl, type GeoJSONSource } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import '@/features/farms/components/farmOutline.css'
+import { MENSAGEM_ZOOM, podeMarcarCanto } from '@/features/farms/area.ts'
 import type { Coordenada } from '@/features/farms/types/index.ts'
 import { createMapTilerTileJsonUrl, loadMapTilerSatellite } from '@/features/maps/mapTilerSatellite.ts'
 import { mapaClaro } from '@/features/maps/style.ts'
@@ -41,6 +42,7 @@ export function FarmOutlineMap({
   const pinosIniciais = useRef(pinos)
   const [pronto, setPronto] = useState(false)
   const [aviso, setAviso] = useState('')
+  const [longeDemais, setLongeDemais] = useState(false)
 
   useEffect(() => {
     onAdicionarRef.current = onAdicionar
@@ -64,7 +66,15 @@ export function FarmOutlineMap({
     map.getCanvas().style.cursor = 'crosshair'
     map.on('click', (event) => {
       if (desabilitadoRef.current) return
+      // De longe, um clique cobre centenas de metros: o canto não cairia na cerca.
+      if (!podeMarcarCanto(map.getZoom())) {
+        setLongeDemais(true)
+        return
+      }
       onAdicionarRef.current({ latitude: event.lngLat.lat, longitude: event.lngLat.lng })
+    })
+    map.on('zoomend', () => {
+      if (podeMarcarCanto(map.getZoom())) setLongeDemais(false)
     })
     map.on('load', async () => {
       map.addSource(fonteContorno, { type: 'geojson', data: colecao([]) })
@@ -153,6 +163,11 @@ export function FarmOutlineMap({
   return (
     <div className="relative h-full min-h-80 overflow-hidden rounded-controle border border-linha">
       <div ref={container} className="h-full w-full" />
+      {longeDemais && (
+        <p role="status" className="absolute top-2 left-2 rounded-controle bg-cerca px-3 py-2 text-base font-medium text-tinta">
+          {MENSAGEM_ZOOM}
+        </p>
+      )}
       {aviso && (
         <p className="absolute bottom-2 left-2 rounded-controle bg-cerca/90 px-3 py-1 text-sm text-tinta">{aviso}</p>
       )}

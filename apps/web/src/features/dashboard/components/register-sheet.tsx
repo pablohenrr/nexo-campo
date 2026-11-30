@@ -110,20 +110,28 @@ function EscolhaTalhao({
   )
 }
 
-function AtividadeForm({
+export function AtividadeForm({
   enviando,
   onSubmit,
   onCancelar,
+  inicial,
+  rotulo = 'Salvar atividade',
 }: {
   enviando: boolean
   onSubmit: (body: AtividadeRequest) => void
   onCancelar: () => void
+  inicial?: AtividadeRequest
+  rotulo?: string
 }) {
-  const [tipo, setTipo] = useState<(typeof TIPOS_ATIVIDADE)[number]>('MONITORAMENTO')
-  const [descricao, setDescricao] = useState('')
-  const [data, setData] = useState(hoje())
-  const [insumos, setInsumos] = useState('')
-  const [custo, setCusto] = useState('')
+  const [tipo, setTipo] = useState<(typeof TIPOS_ATIVIDADE)[number]>(
+    (TIPOS_ATIVIDADE as readonly string[]).includes(inicial?.tipo ?? '')
+      ? (inicial!.tipo as (typeof TIPOS_ATIVIDADE)[number])
+      : 'MONITORAMENTO',
+  )
+  const [descricao, setDescricao] = useState(inicial?.descricao ?? '')
+  const [data, setData] = useState(inicial?.dataAtividade ?? hoje())
+  const [insumos, setInsumos] = useState(inicial?.insumos ?? '')
+  const [custo, setCusto] = useState(inicial?.custo != null ? String(inicial.custo).replace('.', ',') : '')
   const [erro, setErro] = useState('')
 
   function enviar(event: FormEvent) {
@@ -171,24 +179,28 @@ function AtividadeForm({
         <TextInput inputMode="decimal" value={custo} onChange={(event) => setCusto(event.target.value)} />
       </Field>
       {erro && <p className="mb-3 text-base text-perigo">{erro}</p>}
-      <Acoes enviando={enviando} rotulo="Salvar atividade" onCancelar={onCancelar} />
+      <Acoes enviando={enviando} rotulo={rotulo} onCancelar={onCancelar} />
     </form>
   )
 }
 
-function OcorrenciaForm({
+export function OcorrenciaForm({
   enviando,
   onSubmit,
   onCancelar,
+  inicial,
+  rotulo = 'Salvar ocorrência',
 }: {
   enviando: boolean
   onSubmit: (body: OcorrenciaRequest) => void
   onCancelar: () => void
+  inicial?: OcorrenciaRequest
+  rotulo?: string
 }) {
-  const [categoria, setCategoria] = useState<CategoriaOcorrencia>('PRAGA')
-  const [severidade, setSeveridade] = useState<Severidade>('MEDIA')
-  const [descricao, setDescricao] = useState('')
-  const [data, setData] = useState(hoje())
+  const [categoria, setCategoria] = useState<CategoriaOcorrencia>(inicial?.categoria ?? 'PRAGA')
+  const [severidade, setSeveridade] = useState<Severidade>(inicial?.severidade ?? 'MEDIA')
+  const [descricao, setDescricao] = useState(inicial?.descricao ?? '')
+  const [data, setData] = useState(inicial?.dataObservacao ?? hoje())
   const [erro, setErro] = useState('')
 
   function enviar(event: FormEvent) {
@@ -207,7 +219,7 @@ function OcorrenciaForm({
       severidade,
       descricao: descricao.trim(),
       dataObservacao: data,
-      evidenciaId: null,
+      evidenciaId: inicial?.evidenciaId ?? null,
     })
   }
 
@@ -238,12 +250,12 @@ function OcorrenciaForm({
         <Area value={descricao} onChange={setDescricao} />
       </Field>
       {erro && <p className="mb-3 text-base text-perigo">{erro}</p>}
-      <Acoes enviando={enviando} rotulo="Salvar ocorrência" onCancelar={onCancelar} />
+      <Acoes enviando={enviando} rotulo={rotulo} onCancelar={onCancelar} />
     </form>
   )
 }
 
-function MensagemForm({
+export function MensagemForm({
   enviando,
   onSubmit,
   onCancelar,

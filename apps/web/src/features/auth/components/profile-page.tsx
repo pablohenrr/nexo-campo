@@ -1,16 +1,27 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { definirSessao, sessaoAtual } from '@/features/auth/session.ts'
 import { ApiError, api } from '@/shared/lib/api.ts'
 import { Button } from '@/shared/components/ui/button.tsx'
 import { Field, TextInput } from '@/shared/components/ui/field.tsx'
 
-type ContactPreferences = {
+type Perfil = {
+  id: string
+  nome: string
+  email: string
   telefone: string | null
-  notificacoesSmsAtivas: boolean
+  perfil: string
+  contaGoogle: boolean
+}
+
+const papeis: Record<string, string> = {
+  PRODUTOR: 'Produtor',
+  ADMIN: 'Administrador',
 }
 
 export function ProfilePage() {
+  const [perfil, setPerfil] = useState<Perfil | null>(null)
+  const [nome, setNome] = useState('')
   const [telefone, setTelefone] = useState('')
-  const [notificacoesSmsAtivas, setNotificacoesSmsAtivas] = useState(false)
   const [estadoPerfil, setEstadoPerfil] = useState<'carregando' | 'carregado' | 'falha'>('carregando')
   const [tentativaCarregamento, setTentativaCarregamento] = useState(0)
   const [salvando, setSalvando] = useState(false)
@@ -19,40 +30,48 @@ export function ProfilePage() {
 
   useEffect(() => {
     let ativo = true
-    api<ContactPreferences>('/api/usuarios/me/contato')
-      .then((contato) => {
+    api<Perfil>('/api/usuarios/me')
+      .then((dados) => {
         if (!ativo) return
-        setTelefone(contato.telefone ?? '')
-        setNotificacoesSmsAtivas(contato.notificacoesSmsAtivas)
+        preencher(dados)
         setEstadoPerfil('carregado')
       })
       .catch((error: unknown) => {
         if (!ativo) return
-        setErro(error instanceof ApiError ? error.message : 'Não foi possível carregar o telefone.')
+        setErro(error instanceof ApiError ? error.message : 'Não foi possível carregar o perfil.')
         setEstadoPerfil('falha')
       })
 
     return () => { ativo = false }
   }, [tentativaCarregamento])
 
+  function preencher(dados: Perfil) {
+    setPerfil(dados)
+    setNome(dados.nome)
+    setTelefone(dados.telefone ?? '')
+  }
+
   async function onSubmit(event: FormEvent) {
     event.preventDefault()
     setErro('')
     setSucesso('')
+    if (!nome.trim()) {
+      setErro('Informe seu nome.')
+      return
+    }
     setSalvando(true)
     try {
-      const contato = await api<ContactPreferences>('/api/usuarios/me/contato', {
+      const dados = await api<Perfil>('/api/usuarios/me', {
         method: 'PUT',
-        body: JSON.stringify({
-          telefone: telefone.trim() || null,
-          notificacoesSmsAtivas,
-        }),
+        body: JSON.stringify({ nome: nome.trim(), telefone: telefone.trim() || null }),
       })
-      setTelefone(contato.telefone ?? '')
-      setNotificacoesSmsAtivas(contato.notificacoesSmsAtivas)
-      setSucesso('Preferências de contato salvas.')
+      preencher(dados)
+      // O nome também aparece no menu da conta, que lê a sessão.
+      const sessao = sessaoAtual()
+      if (sessao && sessao.nome !== dados.nome) definirSessao({ ...sessao, nome: dados.nome })
+      setSucesso('Dados salvos.')
     } catch (error) {
-      setErro(error instanceof ApiError ? error.message : 'Não foi possível salvar as preferências.')
+      setErro(error instanceof ApiError ? error.message : 'Não foi possível salvar os dados.')
     } finally {
       setSalvando(false)
     }
@@ -61,10 +80,8 @@ export function ProfilePage() {
   return (
     <section className="h-full overflow-y-auto bg-claridade px-6 py-10 lg:px-14">
       <div className="mx-auto max-w-2xl">
-        <h1 className="text-4xl leading-tight lg:text-5xl">Telefone e notificações</h1>
-        <p className="mt-4 text-base text-nevoa">
-          Atualize seu telefone e escolha se quer receber notificações por SMS.
-        </p>
+        <h1 className="text-4xl leading-tight lg:text-5xl">Perfil</h1>
+        <p className="mt-4 text-base text-nevoa">Seus dados pessoais e o telefone de contato.</p>
         {estadoPerfil === 'carregando' ? (
           <p className="mt-8 text-base text-nevoa">Carregando perfil…</p>
         ) : estadoPerfil === 'falha' ? (
@@ -82,7 +99,23 @@ export function ProfilePage() {
             </Button>
           </div>
         ) : (
-          <form onSubmit={onSubmit} className="mt-8 rounded-controle border border-linha bg-orvalho p-6">
+          <form onSubmit={onSubmit} noValidate className="mt-8 rounded-controle border border-linha bg-orvalho p-6">
+            <h2 className="mb-6 text-xl">Dados pessoais</h2>
+            <Field label="Nome">
+              <TextInput
+                name="nome"
+                autoComplete="name"
+                maxLength={120}
+                value={nome}
+                onChange={(event) => setNome(event.target.value)}
+              />
+            </Field>
+            <Field label="E-mail">
+              <TextInput type="email" name="email" value={perfil?.email ?? ''} readOnly aria-describedby="email-ajuda" />
+            </Field>
+            <p id="email-ajuda" className="-mt-4 mb-6 text-sm text-nevoa">
+              O e-mail identifica a sua conta{perfil?.contaGoogle ? ' e o login com o Google' : ''}, por isso não muda aqui.
+            </p>
             <Field label="Telefone (opcional)">
               <TextInput
                 type="tel"
@@ -93,16 +126,9 @@ export function ProfilePage() {
                 onChange={(event) => setTelefone(event.target.value)}
               />
             </Field>
-            <label className="mb-6 flex items-start gap-3 text-base text-tinta">
-              <input
-                type="checkbox"
-                name="notificacoesSmsAtivas"
-                checked={notificacoesSmsAtivas}
-                onChange={(event) => setNotificacoesSmsAtivas(event.target.checked)}
-                className="mt-1 size-4 accent-chuva"
-              />
-              <span>Quero receber notificações por SMS.</span>
-            </label>
+            {perfil && (
+              <p className="mb-6 text-base text-nevoa">Tipo de conta: {papeis[perfil.perfil] ?? perfil.perfil}</p>
+            )}
             {erro && <p role="alert" className="mb-4 text-base text-perigo">{erro}</p>}
             {sucesso && <p role="status" className="mb-4 text-base text-chuva">{sucesso}</p>}
             <Button type="submit" disabled={salvando} className="w-full sm:w-auto">

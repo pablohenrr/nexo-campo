@@ -38,6 +38,33 @@ public class PlotService {
         return toResponse(plotRepository.save(plot));
     }
 
+    /** Altera nome, cultura, área, situação e contorno. Talhão de outra fazenda ou conta não é encontrado. */
+    @Transactional
+    public PlotResponse update(UUID farmId, UUID plotId, PlotRequest request, User owner) {
+        Plot plot = ownPlot(farmId, plotId, owner);
+        Polygon boundary = parsePolygon(request.limiteWkt());
+        plot.setName(request.nome());
+        plot.setCrop(request.cultura());
+        plot.setAreaHectares(request.areaHectares());
+        plot.setStatus(request.situacao() == null ? plot.getStatus() : request.situacao());
+        plot.setBoundary(boundary);
+        return toResponse(plotRepository.save(plot));
+    }
+
+    /**
+     * Apaga o talhão. O banco apaga junto atividades, ocorrências, evidências e diagnósticos do talhão
+     * (ON DELETE CASCADE); mensagens de campo ficam no histórico sem o vínculo.
+     */
+    @Transactional
+    public void delete(UUID farmId, UUID plotId, User owner) {
+        plotRepository.delete(ownPlot(farmId, plotId, owner));
+    }
+
+    private Plot ownPlot(UUID farmId, UUID plotId, User owner) {
+        return plotRepository.findByIdAndFarmIdAndFarmOwnerId(plotId, farmId, owner.getId())
+                .orElseThrow(() -> new IllegalArgumentException("Talhão não encontrado"));
+    }
+
     @Transactional(readOnly = true)
     public List<PlotResponse> findByFarm(UUID farmId, User owner) {
         return plotRepository.findAllByFarmIdAndFarmOwnerIdOrderByName(farmId, owner.getId())

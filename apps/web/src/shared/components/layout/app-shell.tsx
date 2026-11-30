@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { Suspense, useState } from 'react'
 import { Navigate, Outlet } from 'react-router'
 import { useSyncExternalStore } from 'react'
 import { ouvirSessao, sessaoAtual } from '@/features/auth/session.ts'
+import { ConexaoAviso } from '@/features/messages/components/conexao-aviso.tsx'
 import { WeatherAlertPopup } from '@/features/weather/components/weather-alert-popup.tsx'
 import { Header } from '@/shared/components/layout/header.tsx'
 import { Sidebar } from '@/shared/components/layout/sidebar.tsx'
@@ -10,7 +11,7 @@ export function AppShell() {
   const sessao = useSyncExternalStore(ouvirSessao, sessaoAtual, () => null)
   const [menuAberto, setMenuAberto] = useState(false)
 
-  if (!sessao) return <Navigate to="/entrar" replace />
+  if (!sessao) return <Navigate to="/apresentacao" replace />
 
   return (
     <div className="flex h-dvh flex-col bg-claridade">
@@ -20,9 +21,12 @@ export function AppShell() {
       <Header sessao={sessao} menuAberto={menuAberto} onMenu={() => setMenuAberto((valor) => !valor)} />
       <Sidebar aberto={menuAberto} onNavigate={() => setMenuAberto(false)} />
       <main id="conteudo" className="min-h-0 flex-1">
-        <Outlet />
+        <Suspense fallback={<p className="p-6 text-lg text-nevoa">Carregando…</p>}>
+          <Outlet />
+        </Suspense>
       </main>
       <WeatherAlertPopup />
+      <ConexaoAviso usuarioId={sessao.usuarioId} />
     </div>
   )
 }

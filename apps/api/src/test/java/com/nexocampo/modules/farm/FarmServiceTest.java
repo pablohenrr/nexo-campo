@@ -43,6 +43,24 @@ class FarmServiceTest {
     }
 
     @Test
+    void areaInformedByTheOwnerReplacesTheAreaOfTheOutline() {
+        FarmService.FarmRequest informed = new FarmService.FarmRequest(
+                "Fazenda Boa Vista", null, "Londrina", "PR", square(), new BigDecimal("120.5"));
+
+        FarmService.FarmResponse response = service.create(informed, owner);
+
+        assertThat(response.areaTotalHectares()).isEqualByComparingTo("120.500");
+    }
+
+    @Test
+    void withoutInformedAreaTheOutlineAreaIsUsed() {
+        FarmService.FarmResponse response = service.create(request("Fazenda Boa Vista", square()), owner);
+
+        // Quadrado de ~1,11 km x ~1,02 km perto de Londrina.
+        assertThat(response.areaTotalHectares()).isBetween(new BigDecimal("110"), new BigDecimal("116"));
+    }
+
+    @Test
     void updateReplacesOutlineAndRecalculatesCenter() {
         UUID farmId = UUID.randomUUID();
         Farm existing = new Farm();

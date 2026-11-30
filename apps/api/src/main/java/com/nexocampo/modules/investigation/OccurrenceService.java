@@ -56,6 +56,38 @@ public class OccurrenceService {
                 .stream().map(this::toResponse).toList();
     }
 
+    @Transactional
+    public OccurrenceResponse update(UUID plotId, UUID occurrenceId, OccurrenceRequest request, User owner) {
+        Occurrence occurrence = ownOccurrence(plotId, occurrenceId, owner);
+        if (request.evidenciaId() != null) {
+            requireEvidenceFromPlot(request.evidenciaId(), plotId);
+        }
+        occurrence.setCategory(request.categoria());
+        occurrence.setSeverity(request.severidade());
+        occurrence.setDescription(request.descricao());
+        occurrence.setObservedAt(request.dataObservacao());
+        occurrence.setEvidenceId(request.evidenciaId());
+        return toResponse(occurrenceRepository.save(occurrence));
+    }
+
+    @Transactional
+    public void delete(UUID plotId, UUID occurrenceId, User owner) {
+        occurrenceRepository.delete(ownOccurrence(plotId, occurrenceId, owner));
+    }
+
+    private Occurrence ownOccurrence(UUID plotId, UUID occurrenceId, User owner) {
+        return occurrenceRepository.findByIdAndPlotIdAndPlotFarmOwnerId(occurrenceId, plotId, owner.getId())
+                .orElseThrow(() -> new IllegalArgumentException("Ocorrência não encontrada"));
+    }
+
+    /** Marca a ocorrência como resolvida ou reabre. Só o dono da fazenda altera. */
+    @Transactional
+    public OccurrenceResponse changeStatus(UUID plotId, UUID occurrenceId, OccurrenceStatus status, User owner) {
+        Occurrence occurrence = ownOccurrence(plotId, occurrenceId, owner);
+        occurrence.setStatus(status);
+        return toResponse(occurrenceRepository.save(occurrence));
+    }
+
     private void requireEvidenceFromPlot(UUID evidenceId, UUID plotId) {
         evidenceRepository.findById(evidenceId)
                 .filter(evidence -> evidence.getPlot().getId().equals(plotId))
@@ -75,6 +107,8 @@ public class OccurrenceService {
             @NotBlank @Size(max = 1000) String descricao,
             @NotNull LocalDate dataObservacao,
             UUID evidenciaId) {}
+
+    public record StatusRequest(@NotNull OccurrenceStatus situacao) {}
 
     public record OccurrenceResponse(UUID id, UUID talhaoId, OccurrenceCategory categoria,
                                      OccurrenceSeverity severidade, OccurrenceStatus situacao, String descricao,
