@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { areaEmHectares, avisosDeArea, lerHectares, podeMarcarCanto } from '@/features/farms/area.ts'
 
 describe('podeMarcarCanto', () => {
-  it('só marca a partir do zoom 13', () => {
-    expect(podeMarcarCanto(12.9)).toBe(false)
-    expect(podeMarcarCanto(13)).toBe(true)
+  it('só marca a partir do zoom 10', () => {
+    expect(podeMarcarCanto(9.9)).toBe(false)
+    expect(podeMarcarCanto(10)).toBe(true)
     expect(podeMarcarCanto(16)).toBe(true)
   })
 })
