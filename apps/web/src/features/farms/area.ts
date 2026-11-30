@@ -23,7 +23,7 @@ export function areaEmHectares(pinos: Coordenada[]): number | null {
 }
 
 /** Abaixo deste zoom um clique cobre centenas de metros: o canto não cairia na cerca. */
-export const ZOOM_MINIMO_PINOS = 13
+export const ZOOM_MINIMO_PINOS = 10
 export const AREA_MAXIMA_PLAUSIVEL_HA = 100_000
 export const DIFERENCA_MAXIMA = 0.2
 
