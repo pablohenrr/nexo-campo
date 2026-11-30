@@ -1,0 +1,10 @@
+spring:
+  flyway:
+    locations: classpath:db/migration,classpath:db/dev
+    out-of-order: true
+
+app:
+  alertas-climaticos:
+    fontes: reais
+  noticias:
+    fontes: reais

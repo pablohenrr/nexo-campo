@@ -1,0 +1,99 @@
+spring:
+  application:
+    name: nexo-campo-api
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/nexocampo}
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD:postgres}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        format_sql: true
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  servlet:
+    multipart:
+      max-file-size: ${MAX_FILE_SIZE:2GB}
+      max-request-size: ${MAX_REQUEST_SIZE:2GB}
+
+server:
+  port: ${SERVER_PORT:8080}
+  # framework atrás do Nginx/proxy de produção, para redirecionamentos (OAuth) usarem o domínio público.
+  forward-headers-strategy: ${FORWARD_HEADERS_STRATEGY:none}
+  servlet:
+    session:
+      timeout: 5m
+      cookie:
+        http-only: true
+        same-site: lax
+        secure: ${SESSION_COOKIE_SECURE:false}
+
+springdoc:
+  api-docs:
+    enabled: ${OPENAPI_ENABLED:false}
+  swagger-ui:
+    enabled: ${OPENAPI_ENABLED:false}
+
+app:
+  oauth:
+    google:
+      enabled: ${GOOGLE_OAUTH_ENABLED:false}
+      client-id: ${GOOGLE_CLIENT_ID:}
+      client-secret: ${GOOGLE_CLIENT_SECRET:}
+      redirect-uri: ${GOOGLE_REDIRECT_URI:http://localhost:8080/login/oauth2/code/google}
+      frontend-origin: ${GOOGLE_FRONTEND_ORIGIN:http://localhost:5173}
+  jwt:
+    secret: ${JWT_SECRET}
+    expiration: ${JWT_EXPIRATION:86400000}
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
+  storage:
+    root: ${STORAGE_ROOT:./storage}
+  time-zone: ${APP_TIME_ZONE:America/Sao_Paulo}
+  ai:
+    # stub = respostas simuladas, sem rede | openai-compatible = provedor real (Gemini, Groq, OpenAI...)
+    provider: ${AI_PROVIDER:stub}
+    timeout: ${AI_TIMEOUT:60s}
+    # Planos grátis devolvem 503 em picos de uso; repete só erros 5xx e de rede.
+    max-attempts: ${AI_MAX_ATTEMPTS:3}
+    retry-backoff: ${AI_RETRY_BACKOFF:1s}
+    chat:
+      base-url: ${AI_CHAT_BASE_URL:https://generativelanguage.googleapis.com/v1beta/openai}
+      api-key: ${AI_CHAT_API_KEY:}
+      # Versão fixa: os apelidos "-latest" mudam sem aviso e o Flash comum levou até 80s por resposta.
+      model: ${AI_CHAT_MODEL:gemini-3.5-flash-lite}
+      # false para provedores que não aceitam response_format json_schema (o schema vai no prompt)
+      json-schema: ${AI_CHAT_JSON_SCHEMA:true}
+    transcription:
+      base-url: ${AI_TRANSCRIPTION_BASE_URL:https://api.groq.com/openai/v1}
+      api-key: ${AI_TRANSCRIPTION_API_KEY:}
+      model: ${AI_TRANSCRIPTION_MODEL:whisper-large-v3-turbo}
+  alertas-climaticos:
+    # stub = sem rede, para teste e boot | reais = INMET e Open-Meteo
+    agendamento: ${ALERTAS_AGENDAMENTO:true}
+    fontes: ${ALERTAS_FONTES:stub}
+    cron: ${ALERTAS_CRON:0 */15 * * * *}
+    inmet-url: ${INMET_AVISOS_URL:https://apiprevmet3.inmet.gov.br/avisos/rss}
+    meteo-url: ${OPEN_METEO_URL:https://api.open-meteo.com}
+    meteo-api-key: ${OPEN_METEO_API_KEY:}
+    timeout: ${ALERTAS_TIMEOUT:15s}
+  noticias:
+    # stub = sem rede, para teste e boot | reais = feeds públicos da lista
+    agendamento: ${NOTICIAS_AGENDAMENTO:true}
+    fontes: ${NOTICIAS_FONTES:stub}
+    cron: ${NOTICIAS_CRON:0 */5 * * * *}
+    timeout: ${NOTICIAS_TIMEOUT:15s}
+  doencas:
+    # auto = IA de visão quando AI_PROVIDER=openai-compatible, senão simulado | ia | http | stub
+    # Detalhes em docs/api/diagnostico-doencas.md
+    provedor: ${DOENCAS_PROVEDOR:auto}
+    url: ${DOENCAS_MODELO_URL:}
+    timeout: ${DOENCAS_TIMEOUT:30s}
+    limiar-confianca: ${DOENCAS_LIMIAR_CONFIANCA:0.6}

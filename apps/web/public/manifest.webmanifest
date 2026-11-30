@@ -1,0 +1,19 @@
+{
+  "name": "NEXO Campo",
+  "short_name": "NEXO",
+  "description": "A fazenda, os talhões e o último alerta no mesmo lugar.",
+  "lang": "pt-BR",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#e7efd8",
+  "theme_color": "#1a2216",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

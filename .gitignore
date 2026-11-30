@@ -1,0 +1,12 @@
+/apps/web/.env.local
+/apps/web/.env.*.local
+# Segredos locais
+.env
+
+# Dependências e arquivos locais que não vão para o repositório
+/node_modules/
+/.cursor/
+
+# Build e arquivos gerados pela API
+/apps/api/target/
+/apps/api/storage/

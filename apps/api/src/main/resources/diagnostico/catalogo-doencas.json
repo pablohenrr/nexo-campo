@@ -1,0 +1,58 @@
+{
+  "versao": 1,
+  "culturas": [
+    {
+      "id": "soja",
+      "nome": "Soja",
+      "termos": ["soja"],
+      "doencas": [
+        { "id": "ferrugem_asiatica", "nome": "Ferrugem-asiática" },
+        { "id": "mancha_alvo", "nome": "Mancha-alvo" },
+        { "id": "oidio", "nome": "Oídio" },
+        { "id": "antracnose", "nome": "Antracnose" }
+      ]
+    },
+    {
+      "id": "milho",
+      "nome": "Milho",
+      "termos": ["milho"],
+      "doencas": [
+        { "id": "ferrugem_comum", "nome": "Ferrugem-comum" },
+        { "id": "helmintosporiose", "nome": "Helmintosporiose" },
+        { "id": "cercosporiose", "nome": "Cercosporiose" },
+        { "id": "mancha_branca", "nome": "Mancha-branca" }
+      ]
+    },
+    {
+      "id": "cafe",
+      "nome": "Café",
+      "termos": ["cafe", "café", "cafeeiro"],
+      "doencas": [
+        { "id": "ferrugem_cafeeiro", "nome": "Ferrugem-do-cafeeiro" },
+        { "id": "cercosporiose", "nome": "Cercosporiose (olho-pardo)" },
+        { "id": "phoma", "nome": "Mancha de Phoma" }
+      ]
+    },
+    {
+      "id": "cana",
+      "nome": "Cana-de-açúcar",
+      "termos": ["cana"],
+      "doencas": [
+        { "id": "ferrugem_marrom", "nome": "Ferrugem-marrom" },
+        { "id": "ferrugem_alaranjada", "nome": "Ferrugem-alaranjada" },
+        { "id": "mancha_parda", "nome": "Mancha-parda" }
+      ]
+    },
+    {
+      "id": "tomate",
+      "nome": "Tomate",
+      "termos": ["tomate", "tomateiro"],
+      "doencas": [
+        { "id": "requeima", "nome": "Requeima" },
+        { "id": "pinta_preta", "nome": "Pinta-preta" },
+        { "id": "mancha_bacteriana", "nome": "Mancha-bacteriana" },
+        { "id": "septoriose", "nome": "Septoriose" }
+      ]
+    }
+  ]
+}

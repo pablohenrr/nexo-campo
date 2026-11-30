@@ -1,0 +1,12 @@
+{
+  "type": "object",
+  "properties": {
+    "cultura": { "type": "string" },
+    "doenca": { "type": "string" },
+    "confianca": { "type": "number" },
+    "sintomas": { "type": "string" },
+    "recomendacao": { "type": "string" }
+  },
+  "required": ["cultura", "doenca", "confianca", "sintomas", "recomendacao"],
+  "additionalProperties": false
+}
