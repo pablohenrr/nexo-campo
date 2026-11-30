@@ -1,33 +1,71 @@
-# nexo-campo
+# NEXO Campo
 
-NEXO Campo centraliza a operação da fazenda. Quem está no campo conta o que aconteceu (texto, áudio
-ou foto), o sistema registra no talhão certo e o dono acompanha tudo no mapa, com alertas de clima,
-notícias do agro, evidências e análise de doença em fotos.
+Gestão da fazenda a partir do que acontece no campo. Quem está na lavoura conta o que aconteceu por
+texto, áudio ou foto; o sistema entende, registra no talhão certo e o dono acompanha tudo no mapa, com
+alertas de clima, notícias do agro, evidências e análise de doença em fotos.
 
-## O que tem
+- **Demo:** https://nexo-campo-c02.pages.dev (conta de demonstração `demo@nexocampo.local` / `password`)
+- **Vídeo:** _link do vídeo aqui_
+- **Trilha:** Logística & automação
+
+> A API roda no plano gratuito do Render. Se ficou parada, o primeiro acesso pode levar cerca de 1 minuto.
+
+## O problema
+
+A informação da fazenda nasce no campo e se perde no caminho: o funcionário avisa por mensagem ou de
+boca, o registro fica no caderno ou na memória e o dono não sabe o que foi feito, onde, quando nem quanto
+custou. Problemas como pragas e doenças são vistos tarde, sem foto nem histórico, e na lavoura o sinal de
+internet falha.
+
+O NEXO Campo automatiza esse fluxo: o relato do campo vira registro estruturado (atividade ou ocorrência)
+no talhão citado, com evidências, histórico e alertas, inclusive sem internet.
+
+## Funcionalidades
 
 | Área | O que faz |
 | --- | --- |
-| Apresentação | Primeira página para quem ainda não entrou, com cadastro e entrada |
 | Conta | Cadastro com telefone, login por e-mail e senha ou Google, perfil com dados pessoais |
-| Fazenda | Contorno da propriedade e talhões desenhados no mapa (satélite e maquete 3D); editar e apagar |
-| Atividades | Histórico por mês, filtro por talhão e tipo, custos; ocorrências com severidade, resolver e reabrir; editar e apagar |
-| Mensagens | Assistente de campo: texto, áudio ou foto viram atividade ou ocorrência no talhão citado |
+| Fazenda e talhões | Contorno da propriedade e talhões desenhados no mapa de satélite, com maquete 3D do relevo; editar e apagar |
+| Mensagens | Assistente de campo: texto, áudio ou foto viram atividade ou ocorrência no talhão citado; se o talhão não existe, nada é gravado e o assistente pergunta |
+| Atividades | Histórico por mês, filtro por talhão e tipo, custos; ocorrências com severidade, resolver e reabrir |
 | Evidências | Fotos, áudios, vídeos e PDFs por talhão; análise de doença na foto com sintomas, confiança e próximo passo |
 | Alertas | Avisos do INMET e previsão do Open-Meteo cruzados com a localização de cada fazenda |
-| Notícias | Fontes públicas do agro, da mais nova para a mais antiga |
+| Notícias | Fontes públicas do agro com resumo, da mais nova para a mais antiga |
 | Sem internet | Relatos guardados no aparelho e enviados ao reconectar, sem duplicar; telas já abertas funcionam offline |
 
 Fora do MVP por enquanto: envio de SMS (o telefone é guardado, nenhum SMS é enviado, porque tem custo) e
 o canal de WhatsApp (a ingestão é a mesma do app, mas o webhook do WhatsApp Cloud API não foi ligado).
 
-## Estrutura
+## Tecnologias
+
+| Camada | Tecnologias |
+| --- | --- |
+| Web | React 19, TypeScript, Vite, Tailwind, TanStack Query, MapLibre, Three.js, service worker e IndexedDB (offline) |
+| API | Java 21, Spring Boot 3 (virtual threads), Spring Security com JWT e Google OAuth, Flyway |
+| Banco | PostgreSQL com PostGIS (geometria dos talhões e fazendas) |
+| Interpretação | Gemini (texto e foto) e Whisper na Groq (áudio), por API compatível com OpenAI; modo simulado sem chaves |
+| Dados externos | INMET, Open-Meteo, MapTiler e feeds públicos de notícias |
+| Hospedagem | Cloudflare Pages (web), Render (API em Docker) e Neon (banco) |
+
+## Arquitetura
 
 ```
-apps/api   API em Spring Boot 3, Java 21, PostgreSQL/PostGIS e Flyway (monólito modular em modules/)
-apps/web   Web em React 19, TypeScript, Vite, Tailwind, TanStack Query e MapLibre
-docs/api   Contratos da API
+Navegador (PWA) ──► Cloudflare Pages ──/api──► API Spring Boot (Render) ──► PostgreSQL + PostGIS (Neon)
+                    (build da web e                 │
+                     repasse de /api)                ├─► Gemini / Groq (interpretação de relatos e fotos)
+                                                    └─► INMET, Open-Meteo, feeds de notícias (agendados)
 ```
+
+```
+apps/api   API em Spring Boot: monólito modular em modules/ (identidade, fazenda, atividades,
+           evidências, ingestão de mensagens, ocorrências, alertas, notícias, diagnóstico)
+apps/web   Web em React, organizada por funcionalidade em src/features/
+docs       Contratos da API, decisões e guia de deploy
+```
+
+A web chama a API sempre pelo mesmo domínio (`/api`): no Docker o Nginx faz o repasse, e no Cloudflare
+Pages são as funções em `apps/web/functions`. Os relatos passam por um interpretador que devolve JSON
+validado por schema; o sistema só grava quando identifica o talhão.
 
 Documentação da API: [endpoints](docs/api/README.md), [ingestão com IA](docs/api/ingestao-ia.md),
 [doenças em plantas](docs/api/diagnostico-doencas.md), [login com Google](docs/api/google-oauth.md).
@@ -112,8 +150,7 @@ Variáveis de produção, além das de banco e IA:
 | `WEB_PORT` | `80` | Porta publicada da web |
 
 Coloque HTTPS na frente (proxy do provedor, Caddy ou Cloudflare): o service worker do modo offline e o
-cookie seguro exigem HTTPS fora de localhost. Não use o perfil `dev` em produção (ele cria a conta de
-demonstração). Fotos e documentos ficam no volume `evidencias`; faça backup dele junto com o banco.
+cookie seguro exigem HTTPS fora de localhost. Fotos e documentos ficam no volume `evidencias`; faça backup dele junto com o banco.
 
 ## Roteiro de demonstração
 
@@ -128,3 +165,10 @@ demonstração). Fotos e documentos ficam no volume `evidencias`; faça backup d
 6. Em Alertas, veja os avisos de clima da região da fazenda.
 7. Sem internet, um relato enviado em Mensagens fica guardado no aparelho e sai sozinho quando a conexão
    volta.
+
+## Equipe
+
+- Cauã
+- João
+- Pablo
+- Gustavo
