@@ -91,6 +91,8 @@ cd apps/web; npm test; npm run lint; npm run build
 
 ## Deploy
 
+Hospedagem gratuita (Neon, Render e Cloudflare Pages): [docs/deploy-gratuito.md](docs/deploy-gratuito.md).
+
 `docker-compose.prod.yml` sobe banco, API e web. O Nginx da web serve o build e encaminha `/api` (e o
 login com Google) para a API, no mesmo domínio.
 

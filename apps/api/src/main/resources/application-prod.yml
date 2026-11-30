@@ -1,0 +1,39 @@
+# Hospedagem gratuita (Render + Neon): instruções em docs/deploy-gratuito.md.
+# Segredos e URLs vêm só de variáveis de ambiente.
+spring:
+  flyway:
+    # Por padrão inclui a conta e a fazenda de demonstração para a apresentação.
+    # Para um banco sem dados demo: FLYWAY_LOCATIONS=classpath:db/migration
+    locations: ${FLYWAY_LOCATIONS:classpath:db/migration,classpath:db/dev}
+    out-of-order: true
+  datasource:
+    hikari:
+      # O plano grátis do Neon tem poucas conexões; 5 bastam para a demo.
+      maximum-pool-size: ${DB_POOL_SIZE:5}
+      minimum-idle: 1
+      connection-timeout: 20000
+  jpa:
+    properties:
+      hibernate:
+        format_sql: false
+  servlet:
+    multipart:
+      # A API tem 512 MB de RAM: arquivos maiores derrubariam o processo.
+      max-file-size: ${MAX_FILE_SIZE:25MB}
+      max-request-size: ${MAX_REQUEST_SIZE:30MB}
+
+server:
+  forward-headers-strategy: framework
+  servlet:
+    session:
+      cookie:
+        secure: true
+
+app:
+  storage:
+    # O disco do Render grátis é apagado a cada deploy/reinício; os arquivos vão para o Postgres.
+    type: ${STORAGE_TYPE:database}
+  alertas-climaticos:
+    fontes: ${ALERTAS_FONTES:reais}
+  noticias:
+    fontes: ${NOTICIAS_FONTES:reais}
