@@ -5,7 +5,7 @@ texto, áudio ou foto; o sistema entende, registra no talhão certo e o dono aco
 alertas de clima, notícias do agro, evidências e análise de doença em fotos.
 
 - **Demo:** https://nexo-campo-c02.pages.dev (conta de demonstração `demo@nexocampo.local` / `password`)
-- **Vídeo:** _link do vídeo aqui_
+- **Vídeo:** https://drive.google.com/drive/folders/1HZ0K3H55k6ldtvCe6sJEC84TPTeiwaXx?usp=sharing
 - **Trilha:** Logística & automação
 
 > A API roda no plano gratuito do Render. Se ficou parada, o primeiro acesso pode levar cerca de 1 minuto.
